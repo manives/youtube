@@ -1,0 +1,2174 @@
+<?php
+
+use Inertia\Inertia;
+use App\Http\Controllers\PagBankController;
+use App\Http\Controllers\ContratoController;
+use App\Http\Controllers\PagamentoController;
+use App\Http\Controllers\PagBankKeyController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\TwilioController;
+use App\Http\Controllers\LiberacaoController;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthPhoneController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\SubtitleController;
+use App\Http\Controllers\LiberacaoPerfilController;
+
+use App\Http\Controllers\HitmakerAuthController;
+use App\Http\Controllers\ArtistLeadController;
+use App\Http\Controllers\CreditPaymentController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\ReferralController;
+use App\Http\Controllers\PublicContratoController;
+use App\Models\CreditPackage;
+use App\Http\Controllers\PublicProfileController;
+
+Route::post('/api/v2/lucky-wheel/unlock/{slug}', [PublicProfileController::class, 'unlockLuckyWheel'])->middleware('web')->name('public.profile.lucky-wheel.unlock');
+Route::post('/api/v2/lucky-wheel/save-result/{slug}', [PublicProfileController::class, 'saveLuckyWheelResult'])->middleware('web')->name('public.profile.lucky-wheel.save-result');
+
+// ✅ Rotas Públicas da Landpage (Prioridade Máxima)
+Route::middleware(['web'])->group(function () {
+    Route::get('/p/{slug}', [PublicProfileController::class, 'show'])->name('public.profile');
+    Route::get('/p/{slug}/musics', [PublicProfileController::class, 'getMusics'])->name('public.profile.musics');
+    Route::post('/p/{slug}/play/{music}', [PublicProfileController::class, 'trackPlay'])->name('public.profile.play');
+    Route::post('/p/{slug}/lucky-wheel/expired', [PublicProfileController::class, 'markLuckyWheelExpired'])->name('public.profile.lucky-wheel.expired');
+
+    // 🎵 Motor de Busca de Músicas
+    Route::get('/explorar', [\App\Http\Controllers\Public\MusicSearchController::class, 'index'])->name('public.music.search');
+});
+
+
+// ✅ ROTA PARA O GERADOR PRO (Subdomínio Hitmaker)
+$base_domain = env('APP_BASE_DOMAIN', 'compositortop.local');
+
+// 🚀 ROTAS DE PAGAMENTO V3 (Prioridade Máxima)
+Route::prefix('api/v3/pagamento')->group(function () {
+    Route::get('/ping', function() { return response()->json(['ping' => 'pong']); });
+    Route::post('/pix', [App\Http\Controllers\PagamentoController::class, 'processarPagamentoPix'])->name('pagamento.pix');
+    Route::post('/cartao', [App\Http\Controllers\PagamentoController::class, 'processarPagamentoCartao'])->name('pagamento.cartao');
+    Route::post('/calcular-preco', [App\Http\Controllers\PagamentoController::class, 'calcularPreco'])->name('pagamento.calcular-preco');
+    Route::get('/status/{orderId}', [App\Http\Controllers\PagamentoController::class, 'verificarStatus'])->name('pagamento.status');
+})->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+Route::domain(env('HITMAKER_DOMAIN', 'hitmaker.' . $base_domain))->group(function () {
+    Route::get('/', function () {
+        $creditPackages = CreditPackage::where('active', true)->orderBy('order')->get();
+        return response()->view('hitmaker', compact('creditPackages'))
+            ->header('Cross-Origin-Opener-Policy', 'same-origin')
+            ->header('Cross-Origin-Embedder-Policy', 'require-corp');
+    })->name('hitmaker.pro-engine');
+
+    // Auth AJAX routes (no CSRF for AJAX, use token from meta tag)
+    Route::post('/auth/login',    [HitmakerAuthController::class, 'login'])->name('hitmaker.auth.login');
+    Route::post('/auth/register', [HitmakerAuthController::class, 'register'])->name('hitmaker.auth.register');
+    Route::post('/auth/logout',   [HitmakerAuthController::class, 'logout'])->name('hitmaker.auth.logout');
+    Route::post('/logout',        [HitmakerAuthController::class, 'logout'])->name('hitmaker.auth.logout.legacy');
+    Route::post('/auth/profile',  [HitmakerAuthController::class, 'updateProfile'])->name('hitmaker.auth.profile');
+    Route::post('/auth/forgot-password', [HitmakerAuthController::class, 'forgotPassword'])->name('hitmaker.auth.forgot-password.domain');
+    Route::match(['GET', 'POST'], '/auth/heartbeat', [HitmakerAuthController::class, 'heartbeat'])->name('hitmaker.auth.heartbeat.domain');
+    Route::post('/auth/consent', [HitmakerAuthController::class, 'giveConsent'])->name('hitmaker.auth.consent.domain');
+
+    // ✅ ROTAS DE API DO MOTOR PRO (Sincronizadas com o domínio)
+    Route::group(['prefix' => 'api'], function () {
+        Route::post('/video/increment', [App\Http\Controllers\VideoGenerationController::class, 'increment'])->name('hitmaker.api.video.increment');
+        Route::get('/video/count', [App\Http\Controllers\VideoGenerationController::class, 'getCount'])->name('hitmaker.api.video.count');
+        Route::post('/video/store', [App\Http\Controllers\VideoController::class, 'store'])->name('hitmaker.api.video.store');
+        Route::get('/video/history', [App\Http\Controllers\VideoController::class, 'history'])->name('hitmaker.api.video.history');
+        Route::get('/video/download/{videoId}', [App\Http\Controllers\VideoController::class, 'download'])->name('hitmaker.api.video.download');
+    });
+
+    // ✅ ROTAS DE IA (GEMINI)
+    Route::group(['prefix' => 'gemini'], function () {
+        Route::post('/transcribe', [App\Http\Controllers\GeminiController::class, 'transcribe']);
+        Route::post('/generate-image', [App\Http\Controllers\GeminiController::class, 'generateImage'])->name('hitmaker.gemini.generate-image');
+        Route::post('/refine-prompt', [App\Http\Controllers\GeminiController::class, 'refinePrompt'])->name('hitmaker.gemini.refine-prompt');
+        Route::post('/animate-image', [App\Http\Controllers\GeminiController::class, 'animateImage'])->name('hitmaker.gemini.animate-image');
+        Route::get('/operation-status', [App\Http\Controllers\GeminiController::class, 'getOperationStatus'])->name('hitmaker.gemini.operation-status');
+    });
+});
+
+// ✅ ROTA PARA O LIBERAFACIL (Subdomínio LiberaFácil)
+Route::domain(env('LIBERAFACIL_DOMAIN', 'liberafacil.' . $base_domain))->group(function () {
+    Route::get('/', [App\Http\Controllers\LiberacaoController::class, 'criarContrato'])->name('liberafacil.tool');
+});
+
+// Fallback: mesmo sem subdomain, permite acesso via /hitmaker com login gate
+Route::post('/hitmaker/auth/login',    [HitmakerAuthController::class, 'login'])->name('hitmaker.dev.login');
+Route::post('/hitmaker/auth/register', [HitmakerAuthController::class, 'register'])->name('hitmaker.dev.register');
+Route::post('/hitmaker/auth/logout',   [HitmakerAuthController::class, 'logout'])->name('hitmaker.dev.logout');
+Route::post('/hitmaker/auth/profile',  [HitmakerAuthController::class, 'updateProfile'])->name('hitmaker.dev.profile');
+
+// Hitmaker Password Reset
+Route::post('/hitmaker/auth/forgot-password', [HitmakerAuthController::class, 'forgotPassword'])->name('hitmaker.auth.forgot-password');
+Route::get('/hitmaker/auth/reset-password',   [HitmakerAuthController::class, 'showResetForm'])->name('hitmaker.password.reset');
+Route::post('/hitmaker/auth/reset-password',  [HitmakerAuthController::class, 'resetPassword'])->name('hitmaker.password.update');
+Route::match(['GET', 'POST'], '/hitmaker/auth/heartbeat', [HitmakerAuthController::class, 'heartbeat'])->name('hitmaker.auth.heartbeat');
+Route::post('/hitmaker/auth/consent', [HitmakerAuthController::class, 'giveConsent'])->name('hitmaker.auth.consent');
+
+Route::get('/', function () {
+    return view('home');
+});
+
+// Logout da Home - redireciona de volta para a home
+Route::post('/logout', [HitmakerAuthController::class, 'logout'])->name('home.logout');
+
+Route::post('/artist-lead', [ArtistLeadController::class, 'store'])->name('artist-lead.store');
+
+Route::get('/contratos-licenciamento', function () {
+    return view('contratos-liberacao', [
+        'paymentConfig' => [
+            'pix_enabled' => config('payment.pix_enabled'),
+            'card_enabled' => config('payment.card_enabled'),
+            'free_enabled' => config('payment.free_enabled'),
+            'auto_select_single' => config('payment.auto_select_single'),
+        ]
+    ]);
+})->name('contratos-liberacao');
+
+// Rota de debug para testar intl-tel-input isolado
+Route::get('/debug/phone-input', function () {
+    return view('testes.intl_phone_test');
+});
+
+Route::get('/termos-uso', function (\Illuminate\Http\Request $request) {
+    $v = $request->query('v');
+    $version = $v ? \App\Models\ConsentVersion::where('version', $v)->first() 
+                  : \App\Models\ConsentVersion::where('version', 'NOT LIKE', 'license-%')->whereNotNull('published_at')->orderByDesc('version')->orderByDesc('id')->first();
+    return view('termos-uso', compact('version'));
+});
+
+Route::get('/politica-privacidade', function (\Illuminate\Http\Request $request) {
+    $v = $request->query('v');
+    $version = $v ? \App\Models\ConsentVersion::where('version', $v)->first() 
+                  : \App\Models\ConsentVersion::where('version', 'NOT LIKE', 'license-%')->whereNotNull('published_at')->orderByDesc('version')->orderByDesc('id')->first();
+    return view('politica-privacidade', compact('version'));
+});
+
+// ✅ ROTA PARA VISUALIZAÇÃO E DOWNLOAD DE DOCUMENTOS LEGAIS
+Route::get('/documento/{slug}', [\App\Http\Controllers\LegalDocumentController::class, 'show'])->name('legal.document.viewer');
+Route::get('/documento/{slug}/pdf', [\App\Http\Controllers\LegalDocumentController::class, 'downloadPdf'])->name('legal.document.pdf');
+
+Route::get('/api/consent/version', function (\Illuminate\Http\Request $request) {
+    $v = $request->query('v');
+    $contextKey = $request->query('context_key', 'POLITICA_DE_LICENCIAMENTO_ESTRATEGICO');
+    
+    $query = \App\Models\ConsentVersion::where('context_key', $contextKey)->whereNotNull('published_at');
+    
+    $version = $v ? $query->where('version', $v)->first() 
+                  : $query->orderByDesc('version')->orderByDesc('id')->first();
+                  
+    return response()->json([
+        'success' => !!$version,
+        'data' => $version
+    ]);
+});
+
+// Route removed as per request - /criar-video-para-musica now serves the landing page content
+
+Route::get('/video', function () {
+    $domain = env('HITMAKER_DOMAIN', 'hitmaker.compositor.top');
+    $port = request()->getPort();
+    $scheme = request()->getScheme();
+    $fullUrl = $scheme . '://' . $domain . (($port && !in_array($port, [80, 443])) ? ':' . $port : '');
+    return redirect()->away($fullUrl);
+})->name('video');
+
+
+Route::get('/test-video', function () {
+    return response()->view('test-video')
+        ->header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
+        ->header('Pragma', 'no-cache')
+        ->header('Expires', '0');
+})->middleware(['web', 'auth', 'admin', 'cross-origin'])->name('test-video');
+
+Route::get('/test-muxer', function () {
+    return response()->view('test-muxer')
+        ->header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
+        ->header('Pragma', 'no-cache')
+        ->header('Expires', '0');
+})->name('test-muxer');
+
+Route::get('/test-muxer-v7', function () {
+    return response()->view('test-muxer-v7')
+        ->header('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0')
+        ->header('Pragma', 'no-cache')
+        ->header('Expires', '0');
+})->name('test-muxer-v7');
+
+Route::get('/hitmaker', function () {
+    $creditPackages = CreditPackage::where('active', true)->orderBy('order')->get();
+    return response()->view('hitmaker', compact('creditPackages'))
+        ->header('Cross-Origin-Opener-Policy', 'same-origin')
+        ->header('Cross-Origin-Embedder-Policy', 'require-corp');
+})->name('hitmaker');
+
+// ✅ PÁGINAS DE SEO (Domínio Principal) - Ranqueamento Google
+Route::get('/contrato-de-licenciamento-musical', function () {
+    return view('contratos-liberacao', [
+        'paymentConfig' => [
+            'pix_enabled' => config('payment.pix_enabled'),
+            'card_enabled' => config('payment.card_enabled'),
+            'free_enabled' => config('payment.free_enabled'),
+            'auto_select_single' => config('payment.auto_select_single'),
+        ]
+    ]);
+})->name('seo.liberafacil');
+
+Route::get('/criar-video-para-musica', function () {
+    $creditPackages = \App\Models\CreditPackage::where('active', true)->orderBy('order')->get();
+    return view('hitmaker-landing', compact('creditPackages'));
+})->name('seo.hitmaker');
+
+// Rotas para o PagBank (Globais)
+Route::post('/pagbank/process', [PagBankController::class, 'process'])->name('pagbank.process');
+Route::post('/pagbank/webhook', [PagBankController::class, 'webhook'])->name('pagbank.webhook');
+Route::get('/pagbank/status', [PagBankController::class, 'checkStatus'])->name('pagbank.status');
+Route::post('/processar-pagamento-cartao', [PagBankController::class, 'processarCartao'])->name('pagbank.cartao');
+Route::post('/processar-pagamento-pix', [PagBankController::class, 'processarPix'])->name('pagbank.pix');
+Route::get('/pagbank/installments', [PagBankController::class, 'getInstallments'])->name('pagbank.installments');
+
+// ✅ ROTAS DO DOMÍNIO PRINCIPAL (compositortop.local)
+Route::domain($base_domain)->group(function () {
+
+    // ✅ GESTÃO JURÍDICA, TERMOS E CONTRATOS E MENUS (ADMIN ONLY)
+    Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::resource('menus', App\Http\Controllers\Admin\MenuManagementController::class)->except(['create', 'show', 'edit']);
+    });
+    
+    // ✅ GESTÃO JURÍDICA, TERMOS E CONTRATOS (ADMIN ONLY)
+    Route::middleware(['auth', 'admin'])->prefix('admin/legal')->name('admin.legal.')->group(function () {
+        Route::get('/dashboard', [App\Http\Controllers\Admin\LegalManagementController::class, 'dashboard'])->name('dashboard');
+
+        // Termos e Políticas (consent_versions)
+        Route::prefix('terms')->name('terms.')->group(function () {
+            Route::get('/', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsIndex'])->name('index');
+            Route::get('/create', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsCreate'])->name('create');
+            Route::get('/{id}/edit', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsEdit'])->name('edit');
+            Route::get('/compare/{id1}/{id2}', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsCompare'])->name('compare');
+            Route::post('/', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsStore'])->name('store');
+            Route::post('/trash', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsDestroy'])->name('destroy');
+            Route::post('/trashed-restore', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsRestore'])->name('restore');
+            Route::post('/force-delete', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsForceDelete'])->name('force-delete');
+            Route::post('/batch', [App\Http\Controllers\Admin\LegalManagementController::class, 'termsBatchAction'])->name('batch');
+            Route::post('/ai-summarize', [App\Http\Controllers\Admin\LegalManagementController::class, 'aiSummarize'])->name('ai-summarize');
+            Route::post('/impact-analysis', [App\Http\Controllers\Admin\LegalManagementController::class, 'impactAnalysis'])->name('impact-analysis');
+        });
+
+        // Templates Inteligentes (legal_templates)
+        Route::prefix('templates')->name('templates.')->group(function () {
+            Route::get('/', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesIndex'])->name('index');
+            Route::get('/create', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesCreate'])->name('create');
+            Route::get('/{id}/edit', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesEdit'])->name('edit');
+            Route::post('/{id}/duplicate', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesDuplicate'])->name('duplicate');
+            Route::delete('/{id}', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesDestroy'])->name('destroy');
+            Route::post('/', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesStore'])->name('store');
+            Route::put('/{id}', [App\Http\Controllers\Admin\LegalManagementController::class, 'templatesUpdate'])->name('update');
+        });
+
+        Route::get('/acceptances', [App\Http\Controllers\Admin\LegalManagementController::class, 'acceptancesIndex'])->name('acceptances.index');
+        Route::get('/contracts', [App\Http\Controllers\Admin\LegalManagementController::class, 'contractsIndex'])->name('contracts.index');
+        Route::get('/logs', [App\Http\Controllers\Admin\LegalManagementController::class, 'logsIndex'])->name('logs.index');
+    });
+
+    // Removido simulador daqui para linha 1435 para evitar erro de CORS/Domain port
+
+    Route::get('/blog', function () {
+        return view('seo.blog');
+    })->name('seo.blog');
+
+    // Rotas para Créditos de Vídeo e Dashboard
+    Route::middleware(['auth'])->group(function () {
+        // Escritório Virtual - Hub do Compositor
+        Route::get('/escritorio-virtual', [App\Http\Controllers\EscritorioVirtualController::class, 'index'])->name('escritorio-virtual');
+        Route::get('/escritorio-virtual/minhas-musicas', [App\Http\Controllers\EscritorioVirtualController::class, 'index'])->name('escritorio-virtual.musicas');
+        Route::get('/escritorio-virtual/licenciamentos', [App\Http\Controllers\EscritorioVirtualController::class, 'liberacoes'])->name('escritorio-virtual.liberacoes');
+        Route::get('/escritorio-virtual/licenciamentos/extrato', [App\Http\Controllers\EscritorioVirtualController::class, 'extratoLicenciamentos'])->name('escritorio-virtual.licenciamentos.extrato');
+        Route::get('/escritorio-virtual/licenciamentos/{id}', [App\Http\Controllers\EscritorioVirtualController::class, 'showLiberacao'])->name('escritorio-virtual.liberacoes.show');
+        Route::post('/escritorio-virtual/licenciamentos/{id}/music/{musicId}/isrc', [App\Http\Controllers\EscritorioVirtualController::class, 'saveIsrc'])->name('escritorio-virtual.liberacoes.isrc');
+        Route::get('/escritorio-virtual/licenciamentos/exclusividade/credito/{musicId}', [App\Http\Controllers\EscritorioVirtualController::class, 'exclusivityCredit']);
+        Route::get('/escritorio-virtual/videos', [App\Http\Controllers\EscritorioVirtualController::class, 'videos'])->name('escritorio-virtual.videos');
+        Route::delete('/escritorio-virtual/videos/{id}', [App\Http\Controllers\EscritorioVirtualController::class, 'destroyVideo'])->name('escritorio-virtual.videos.destroy');
+
+        // Gerenciamento de Músicas
+        Route::prefix('escritorio-virtual/musicas')->group(function () {
+            Route::get('/', [App\Http\Controllers\Dashboard\MusicController::class, 'index'])->name('dashboard.musicas.index');
+            Route::get('/history', [App\Http\Controllers\Dashboard\MusicController::class, 'history'])->name('dashboard.musicas.history');
+            Route::get('/novo', [App\Http\Controllers\Dashboard\MusicController::class, 'create'])->name('dashboard.musicas.create');
+            Route::post('/novo', [App\Http\Controllers\Dashboard\MusicController::class, 'store'])->middleware('upload.limits');
+            Route::post('/', [App\Http\Controllers\Dashboard\MusicController::class, 'store'])->middleware('upload.limits')->name('dashboard.musicas.store');
+            Route::get('/{music}/editar', [App\Http\Controllers\Dashboard\MusicController::class, 'edit'])->name('dashboard.musicas.edit');
+            Route::put('/{music}', [App\Http\Controllers\Dashboard\MusicController::class, 'update'])->name('dashboard.musicas.update');
+            Route::delete('/{music}', [App\Http\Controllers\Dashboard\MusicController::class, 'destroy'])->name('dashboard.musicas.destroy');
+            Route::post('/{music}/toggle-status', [App\Http\Controllers\Dashboard\MusicController::class, 'toggleStatus'])->name('dashboard.musicas.toggle-status');
+            Route::post('/partial-store', [App\Http\Controllers\Dashboard\MusicController::class, 'storePartial'])->name('dashboard.musicas.partial-store');
+            Route::post('/{music}/partial-update', [App\Http\Controllers\Dashboard\MusicController::class, 'partialUpdate'])->name('dashboard.musicas.partial-update');
+            Route::get('/categorias/{parentId}/filhos', [App\Http\Controllers\Dashboard\MusicController::class, 'getCategoriesChildren'])->name('dashboard.musicas.children');
+            Route::post('/transcribe', [App\Http\Controllers\MusicTranscriptionController::class, 'transcribe'])->middleware('upload.limits')->name('dashboard.musicas.transcribe');
+            Route::post('/validate-playback-oracle', [App\Http\Controllers\MusicTranscriptionController::class, 'validarPlaybackComIA'])->middleware('upload.limits')->name('dashboard.musicas.playback-oracle');
+            
+            // Indicadores de Obra (IA)
+            Route::prefix('indicadores')->group(function () {
+                Route::get('/{music}/status', [App\Http\Controllers\MusicIndicatorController::class, 'checkStatus'])->name('dashboard.musicas.indicators.status');
+                Route::post('/{music}/unlock', [App\Http\Controllers\MusicIndicatorController::class, 'unlock'])->name('dashboard.musicas.indicators.unlock');
+                Route::get('/{music}/data', [App\Http\Controllers\MusicIndicatorController::class, 'getData'])->name('dashboard.musicas.indicators.data');
+                Route::post('/{music}/reanalyze', [App\Http\Controllers\MusicIndicatorController::class, 'reanalyze'])->name('dashboard.musicas.indicators.reanalyze');
+            });
+
+        });
+
+
+        // Dashboard Profile Updates (Standalone Section)
+        Route::post('/escritorio-virtual/profile/update', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('dashboard.profile.update');
+        Route::post('/escritorio-virtual/profile/send-otp', [App\Http\Controllers\Dashboard\ProfileController::class, 'sendOtp'])->name('dashboard.profile.send-otp');
+        Route::post('/escritorio-virtual/profile/verify-otp', [App\Http\Controllers\Dashboard\ProfileController::class, 'verifyOtp'])->name('dashboard.profile.verify-otp');
+        Route::post('/escritorio-virtual/profile/update-password', [App\Http\Controllers\Dashboard\ProfileController::class, 'updatePassword'])->name('dashboard.profile.update-password');
+        Route::post('/escritorio-virtual/profile/verify-password', [App\Http\Controllers\Dashboard\ProfileController::class, 'verifyPassword'])->name('profile.verify-password');
+        Route::post('/escritorio-virtual/profile/update-consent', [App\Http\Controllers\Dashboard\ProfileController::class, 'updateConsent'])->name('profile.update-consent');
+        Route::get('/escritorio-virtual/profile/platform-consents', [App\Http\Controllers\Dashboard\ProfileController::class, 'platformConsents'])->name('dashboard.profile.platform-consents');
+        Route::get('/escritorio-virtual/profile/platform-consents/{contextKey}/pdf', [App\Http\Controllers\Dashboard\ProfileController::class, 'downloadPlatformConsentPdf'])->name('dashboard.profile.platform-consent-pdf');
+
+        // Autorização de Representação para Compositores
+        Route::get('/escritorio-virtual/composer/authorization-status', [App\Http\Controllers\Dashboard\ComposerAuthorizationController::class, 'status'])->name('dashboard.composer.auth.status');
+        Route::post('/escritorio-virtual/composer/send-code', [App\Http\Controllers\Dashboard\ComposerAuthorizationController::class, 'sendCode'])->name('dashboard.composer.auth.send-code');
+        Route::post('/escritorio-virtual/composer/verify-code', [App\Http\Controllers\Dashboard\ComposerAuthorizationController::class, 'verifyCode'])->name('dashboard.composer.auth.verify-code');
+        Route::post('/escritorio-virtual/composer/send-revocation-code', [App\Http\Controllers\Dashboard\ComposerAuthorizationController::class, 'sendRevocationCode'])->name('dashboard.composer.auth.send-revocation-code');
+        Route::post('/escritorio-virtual/composer/verify-revocation-code', [App\Http\Controllers\Dashboard\ComposerAuthorizationController::class, 'verifyRevocationCode'])->name('dashboard.composer.auth.verify-revocation-code');
+
+        // SACADEIRO - Ferramenta de IA
+        Route::get('/escritorio-virtual/sacadeiro', [App\Http\Controllers\SacadeiroController::class, 'index'])->name('sacadeiro.index');
+        Route::post('/escritorio-virtual/sacadeiro/analisar', [App\Http\Controllers\SacadeiroController::class, 'analyze'])->name('sacadeiro.analyze');
+        Route::get('/escritorio-virtual/sacadeiro/status/{id}', [App\Http\Controllers\SacadeiroController::class, 'checkStatus'])->name('sacadeiro.status');
+
+        // FIGURAS DE LINGUAGEM - Ferramenta de IA
+        Route::prefix('escritorio-virtual/figuras-de-linguagem')->group(function () {
+            Route::get('/', [App\Http\Controllers\FigureGeneratorController::class, 'index'])->name('figure-generator.index');
+            Route::post('/gerar', [App\Http\Controllers\FigureGeneratorController::class, 'generate'])->name('figure-generator.generate');
+            Route::get('/status/{id}', [App\Http\Controllers\FigureGeneratorController::class, 'checkStatus'])->name('figure-generator.status');
+            Route::delete('/{id}', [App\Http\Controllers\FigureGeneratorController::class, 'destroy'])->name('figure-generator.destroy');
+        });
+        
+        // PITCHER - Coming Soon
+        Route::get('/escritorio-virtual/pitcher', function() {
+            return Inertia\Inertia::render('DashboardV2/Pitcher/Index');
+        })->name('pitcher.index');
+
+        // Minha Conta - Contratos e Extrato
+        Route::get('/escritorio-virtual/contratos', [ContratoController::class, 'meusContratos'])->name('minha-conta.contratos');
+        Route::get('/escritorio-virtual/extrato-creditos', [App\Http\Controllers\TransactionController::class, 'index'])->name('minha-conta.extrato');
+        Route::get('/escritorio-virtual/extrato-creditos/export-pdf', [App\Http\Controllers\TransactionController::class, 'exportPdf'])->name('minha-conta.extrato.pdf');
+        Route::get('/escritorio-virtual/extrato-creditos/export-csv', [App\Http\Controllers\TransactionController::class, 'exportCsv'])->name('minha-conta.extrato.csv');
+        Route::get('/escritorio-virtual/extrato-financeiro', [App\Http\Controllers\PaymentHistoryController::class, 'index'])->name('minha-conta.pagamentos');
+        Route::get('/escritorio-virtual/saques', [App\Http\Controllers\PaymentHistoryController::class, 'saques'])->name('minha-conta.saques');
+        Route::post('/escritorio-virtual/saques', [App\Http\Controllers\PaymentHistoryController::class, 'solicitarSaque'])->name('minha-conta.saques.request');
+        Route::get('/escritorio-virtual/extrato-financeiro/{source}/{id}/comprovante', [App\Http\Controllers\PaymentHistoryController::class, 'receipt'])->name('minha-conta.pagamentos.comprovante');
+
+        // Restauração de Arquivos (Soft Delete Restore)
+        Route::post('/hitmaker/video/{id}/restore', [App\Http\Controllers\RestorationController::class, 'restoreVideo'])->name('hitmaker.video.restore');
+        Route::post('/liberafacil/contrato/{id}/restore', [App\Http\Controllers\RestorationController::class, 'restoreContract'])->name('liberafacil.contrato.restore');
+
+        // ✅ SUPORTE (CHAMADOS)
+        Route::get('/escritorio-virtual/suporte', [App\Http\Controllers\SupportController::class, 'index'])->name('support.index');
+        Route::get('/escritorio-virtual/suporte/novo', [App\Http\Controllers\SupportController::class, 'create'])->name('support.create');
+        Route::post('/escritorio-virtual/suporte', [App\Http\Controllers\SupportController::class, 'store'])->name('support.store');
+        Route::get('/escritorio-virtual/suporte/{ticket}', [App\Http\Controllers\SupportController::class, 'show'])->name('support.show');
+        Route::post('/escritorio-virtual/suporte/{ticket}/message', [App\Http\Controllers\SupportController::class, 'storeMessage'])->name('support.message.store');
+
+        // ✅ NOTIFICAÇÕES
+        Route::prefix('escritorio-virtual/notificacoes')->group(function () {
+            Route::get('/', [App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+            Route::get('/latest', [App\Http\Controllers\NotificationController::class, 'latest'])->name('notifications.latest');
+            Route::post('/{id}/read', [App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.mark-as-read');
+            Route::post('/read-all', [App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-as-read');
+            Route::post('/empty-trash', [App\Http\Controllers\NotificationController::class, 'emptyTrash'])->name('notifications.empty-trash');
+            Route::post('/bulk-read', [App\Http\Controllers\NotificationController::class, 'bulkMarkAsRead'])->name('notifications.bulk-read');
+            Route::post('/bulk-archive', [App\Http\Controllers\NotificationController::class, 'bulkArchive'])->name('notifications.bulk-archive');
+            Route::post('/bulk-restore', [App\Http\Controllers\NotificationController::class, 'bulkRestore'])->name('notifications.bulk-restore');
+            Route::post('/restore-all', [App\Http\Controllers\NotificationController::class, 'restoreAll'])->name('notifications.restore-all');
+            Route::post('/bulk-destroy', [App\Http\Controllers\NotificationController::class, 'bulkDestroy'])->name('notifications.bulk-destroy');
+            Route::post('/{id}/archive', [App\Http\Controllers\NotificationController::class, 'archive'])->name('notifications.archive');
+            Route::post('/{id}/restore', [App\Http\Controllers\NotificationController::class, 'restore'])->name('notifications.restore');
+            Route::delete('/{id}', [App\Http\Controllers\NotificationController::class, 'destroy'])->name('notifications.destroy');
+        });
+
+        // SISTEMA DE LANDPAGE (IDENTIDADE ARTÍSTICA)
+        Route::get('/escritorio-virtual/aparencia', [App\Http\Controllers\Dashboard\LandpageController::class, 'index'])->name('landpage.index');
+        Route::post('/landpage/save', [App\Http\Controllers\Dashboard\LandpageController::class, 'update'])->name('landpage.update');
+        Route::post('/landpage/check-slug', [App\Http\Controllers\Dashboard\LandpageController::class, 'checkSlug'])->name('landpage.check-slug');
+        Route::post('/landpage/auto/bio', [App\Http\Controllers\Dashboard\LandpageController::class, 'generateBio'])->name('landpage.auto.bio');
+        Route::post('/landpage/auto/influences', [App\Http\Controllers\Dashboard\LandpageController::class, 'getInfluences'])->name('landpage.auto.influences');
+        Route::post('/landpage/auto/slug-suggestions', [App\Http\Controllers\Dashboard\LandpageController::class, 'generateSlugSuggestions'])->name('landpage.auto.slug-suggestions');
+
+        // KYC / Verificação do Usuário
+        Route::get('/escritorio-virtual/kyc', [App\Http\Controllers\Dashboard\KycUserController::class, 'index'])->name('dashboard.kyc.index');
+
+        // Rota de Envio de Link de Verificação de E-mail (Laravel Standard)
+        Route::post('/email/verification-notification', function (\Illuminate\Http\Request $request) {
+            $user = $request->user();
+            $user->sendEmailVerificationNotification();
+            
+            // Notificação para o usuário
+            \App\Services\NotificationService::notify(
+                $user,
+                'kyc.email.initiated',
+                'Verificação de E-mail Iniciada ✉️',
+                'Um link de verificação foi enviado para o seu endereço de e-mail.',
+                'Segurança',
+                'medium'
+            );
+
+            // Notificação para administradores
+            \App\Services\NotificationService::notifyAdmins(
+                'kyc.email.initiated_admin',
+                'Fase KYC Iniciada: E-mail ✉️',
+                "O usuário {$user->name} iniciou a verificação de e-mail."
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Link de verificação enviado com sucesso para o seu e-mail!'
+            ]);
+        })->middleware(['auth', 'throttle:6,1'])->name('verification.send');
+
+        // Rota de Verificação de E-mail (Laravel Standard com Assinatura)
+        Route::get('/email/verify/{id}/{hash}', function (\Illuminate\Foundation\Auth\EmailVerificationRequest $request) {
+            $request->fulfill();
+            $user = $request->user();
+            $user->update([
+                'email_verified' => true,
+                'email_verified_at' => now()
+            ]);
+
+            // Notificação para o usuário
+            \App\Services\NotificationService::notify(
+                $user,
+                'kyc.email.verified',
+                'E-mail Verificado! ✅',
+                'Seu e-mail foi validado com sucesso e você acumulou +10 pontos no KYC.',
+                'Segurança',
+                'high'
+            );
+
+            // Verifica se o usuário é elegível para a auditoria de saques
+            \App\Http\Controllers\Admin\KycController::checkWithdrawalInitiation($user);
+
+            return redirect('/escritorio-virtual/kyc')->with('success', 'E-mail verificado com sucesso!');
+        })->middleware(['auth', 'signed'])->name('verification.verify');
+
+        // BLOCO DE NOTAS PRIVADO
+        Route::prefix('escritorio-virtual/notas')->group(function () {
+            // Actions (Using POST for better compatibility)
+            Route::post('/clear-trash', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'emptyTrash'])->name('dashboard.private-notes.clear-trash');
+            Route::post('/move-all-to-trash', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'bulkTrash'])->name('dashboard.private-notes.move-all-to-trash');
+            Route::post('/bulk-move-folder', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'bulkMoveToFolder'])->name('dashboard.private-notes.bulk-move-folder');
+            Route::post('/bulk-force', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'bulkForceDelete'])->name('dashboard.private-notes.bulk-force-delete');
+
+            Route::get('/importantes', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'getImportant'])->name('dashboard.private-notes.important');
+            Route::get('/', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'index'])->name('dashboard.private-notes.index');
+            Route::post('/', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'store'])->name('dashboard.private-notes.store');
+            Route::put('/{privateNote}', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'update'])->name('dashboard.private-notes.update');
+            Route::delete('/{privateNote}', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'destroy'])->name('dashboard.private-notes.destroy');
+            
+            // Trash management (Individual)
+            Route::post('/{id}/restore', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'restore'])->name('dashboard.private-notes.restore');
+            Route::delete('/{id}/force', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'forceDelete'])->name('dashboard.private-notes.force-delete');
+
+            // Pastas
+            Route::post('/folders', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'storeFolder'])->name('dashboard.private-notes.folders.store');
+            Route::post('/folders/{id}/restore', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'restoreFolder'])->name('dashboard.private-notes.folders.restore');
+            Route::delete('/folders/{privateNoteFolder}', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'destroyFolder'])->name('dashboard.private-notes.folders.destroy');
+
+            // Anexos
+            Route::delete('/attachments/{attachment}', [App\Http\Controllers\Dashboard\PrivateNoteController::class, 'destroyAttachment'])->name('dashboard.private-notes.attachments.destroy');
+        });
+
+        // ✅ GESTÃO DE REGRAS DE PREÇO (ADMIN ONLY)
+        Route::middleware(['admin'])->prefix('escritorio-virtual/configuracoes')->group(function () {
+            Route::get('/regras-precos', [App\Http\Controllers\Dashboard\PricingRuleController::class, 'index'])->name('dashboard.pricing-rules.index');
+            Route::post('/regras-precos', [App\Http\Controllers\Dashboard\PricingRuleController::class, 'store'])->name('dashboard.pricing-rules.store');
+            Route::post('/regras-precos/update/{pricing_rule}', [App\Http\Controllers\Dashboard\PricingRuleController::class, 'update'])->name('dashboard.pricing-rules.update');
+            Route::delete('/regras-precos/{pricing_rule}', [App\Http\Controllers\Dashboard\PricingRuleController::class, 'destroy'])->name('dashboard.pricing-rules.destroy');
+            Route::post('/regras-precos/{pricing_rule}/toggle', [App\Http\Controllers\Dashboard\PricingRuleController::class, 'toggle'])->name('dashboard.pricing-rules.toggle');
+        });
+
+    });
+});
+
+// ✅ ROTAS DE API COMPARTILHADAS (Acessíveis por todos os subdomínios)
+Route::middleware(['web'])->group(function () {
+    Route::get('/api/users/search', [UserController::class, 'search'])->name('api.users.search');
+    Route::post('/api/artist/check-name', [\App\Http\Controllers\Api\ArtistController::class, 'checkName'])->name('api.artist.check-name');
+    Route::post('/api/referrals/invite', [ReferralController::class, 'invite'])->name('api.referrals.invite');
+});
+
+
+// ✅ ROTAS GLOBAIS AUTENTICADAS (Disponíveis em todos os subdomínios)
+Route::middleware(['auth', 'web'])->group(function () {
+    // Créditos e Saldo
+    Route::post('/credits/buy', [App\Http\Controllers\CreditPaymentController::class, 'createOrder'])->name('credits.buy');
+    Route::post('/credits/buy-with-balance', [App\Http\Controllers\CreditPaymentController::class, 'buyWithBalance'])->name('credits.buy-with-balance');
+    Route::get('/credits/status/{orderId}', [App\Http\Controllers\CreditPaymentController::class, 'checkStatus'])->name('credits.status');
+    Route::post('/credits/simulate/{orderId}', [App\Http\Controllers\CreditPaymentController::class, 'simulateSuccess'])->name('credits.simulate');
+    Route::get('/credits/balance', [App\Http\Controllers\CreditPaymentController::class, 'balance'])->name('credits.balance');
+    Route::get('/api/credits/packages', [App\Http\Controllers\CreditPaymentController::class, 'packages'])->name('credits.packages');
+
+    // Perfil unificado
+    Route::post('/auth/profile', [HitmakerAuthController::class, 'updateProfile'])->name('auth.profile.update');
+    Route::post('/escritorio-virtual/onboarding-seen', [App\Http\Controllers\EscritorioVirtualController::class, 'markOnboardingSeen'])->name('escritorio-virtual.onboarding.seen');
+});
+
+
+Route::post('/credits/webhook', [CreditPaymentController::class, 'webhook'])->name('credits.webhook');
+
+// Rota global de API de subgêneros (fora do domain group para funcionar com portas locais)
+Route::middleware(['auth'])->get('/escritorio-virtual/musicas/categorias/{parentId}/filhos', [App\Http\Controllers\Dashboard\MusicController::class, 'getCategoriesChildren'])->name('dashboard.musicas.children.global');
+
+// Rotas para gerenciamento de chaves do PagBank
+Route::middleware(['web'])->group(function () {
+    Route::get('/pagbank/public-key', [PagBankController::class, 'getPublicKey']);
+    Route::post('/pagbank/public-key/refresh', [PagBankController::class, 'refreshPublicKey'])->withoutMiddleware(['csrf']);
+    Route::get('/pagbank/payment-config', [PagBankController::class, 'getPaymentConfig']);
+});
+
+// Rotas para geração de contratos
+Route::post('/gerar-contrato-demo', [ContratoController::class, 'gerarContratoDemo'])->name('contrato.gerar.demo');
+Route::post('/gerar-contrato-completo', [ContratoController::class, 'gerarContratoCompleto'])->name('contrato.gerar.completo')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+Route::post('/debug-contrato', [ContratoController::class, 'debugContrato'])->name('contrato.debug')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+Route::post('/contrato-download', [\App\Http\Controllers\ContratoDownloadController::class, 'download'])->name('contrato.download');
+Route::get('/verificar-pagamento/{orderId}', [PagamentoController::class, 'verificarStatus'])->name('pagamento.verificar');
+
+// ✅ ROTAS PARA COMPROVANTE DE LICENCIAMENTO (PDF e Verificação)
+Route::get('/comprovante-licenciamento/{payment:order_id}', [\App\Http\Controllers\LicensingReceiptController::class, 'download'])->name('licensing.download')->middleware('auth');
+Route::get('/comprovante-preview/{payment:order_id}', [\App\Http\Controllers\LicensingReceiptController::class, 'preview'])->name('licensing.preview')->middleware('auth');
+Route::get('/verify/{token}', [\App\Http\Controllers\LicensingReceiptController::class, 'verify'])->name('licensing.verify');
+
+// ✅ ROTAS PÚBLICAS PARA ACESSO SEGURO AOS CONTRATOS (Link com Token)
+Route::get('/contratos/c/{token}', [PublicContratoController::class, 'validar'])->name('public_contratos.validar');
+Route::post('/contratos/c/{token}/validar', [PublicContratoController::class, 'processarValidacao'])->name('public_contratos.processar');
+Route::get('/contratos/c/{token}/visualizar', [PublicContratoController::class, 'visualizar'])->name('public_contratos.visualizar');
+Route::get('/contratos/c/{token}/download', [PublicContratoController::class, 'download'])->name('public_contratos.download');
+
+// Rota autenticada para visualizar contratos PDF (controle de acesso por ownership)
+Route::middleware(['auth'])->get('/contrato-view/{filename}', [ContratoController::class, 'verContrato'])
+    ->where('filename', '.*')
+    ->name('contrato.view');
+Route::middleware(['auth'])->get('/contrato-download/{filename}', [ContratoController::class, 'baixarContrato'])
+    ->name('contrato.download.auth');
+
+
+// Rota para validar cupom
+Route::post('/validar-cupom', [PagBankController::class, 'validarCupom'])->name('cupom.validar');
+
+// Rota para liberar reserva de cupom
+Route::post('/liberar-reserva-cupom', [PagBankController::class, 'liberarReservaCupom'])->name('cupom.liberar-reserva');
+
+// Rota autenticada para visualizar contratos PDF (controle de acesso por ownership)
+
+// Rota para processar pagamento grátis
+Route::post('/payment/process/free', [PaymentController::class, 'processFree'])->name('payment.process.free');
+
+// Rota de teste para simular compensação PIX específico (apenas em ambiente de desenvolvimento)
+Route::get('/dev/simular-pagamento-pix/{order_id}', function ($order_id) {
+    // Verificar se está em ambiente de desenvolvimento
+    if (!app()->environment('local', 'development')) {
+        abort(404);
+    }
+
+    try {
+        // Buscar pagamento
+        $pagamento = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$pagamento) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pagamento não encontrado'
+            ], 404);
+        }
+
+        // Atualizar status do pagamento
+        $pagamento->update([
+            'status' => 'PAID',
+            'paid_at' => now()
+        ]);
+
+        // ✅ Finalizar serviço relacionado (Sincronizar músicas licenciadas e gerar contratos)
+        try {
+            $service = new \App\Services\ContractService();
+            $service->finalizePaymentService($pagamento);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Erro ao finalizar serviço na simulação PIX: " . $e->getMessage());
+        }
+
+        // Registrar log
+        \Illuminate\Support\Facades\Log::info('Pagamento PIX simulado', [
+            'order_id' => $order_id,
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pagamento PIX simulado com sucesso',
+            'payment_id' => $pagamento->id,
+            'data' => [
+                'order_id' => $order_id,
+                'payment_id' => $pagamento->id,
+                'status' => 'PAID',
+                'paid_at' => $pagamento->paid_at
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Illuminate\Support\Facades\Log::error('Erro ao simular pagamento PIX', [
+            'order_id' => $order_id,
+            'erro' => $e->getMessage()
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Erro ao simular pagamento PIX: ' . $e->getMessage()
+        ], 500);
+    }
+})->middleware('web')->name('dev.simular.pix');
+
+// Rota de teste para simular compensação PIX de rifa específico (apenas em ambiente de desenvolvimento)
+Route::get('/dev/simular-pagamento-pix-rifa/{order_id}', function ($order_id) {
+    // Verificar se está em ambiente de desenvolvimento
+    if (!app()->environment('local', 'development')) {
+        abort(404);
+    }
+
+    try {
+        // Buscar pagamento da rifa
+        $pagamento = \App\Models\RifaPayment::where('order_id', $order_id)->first();
+
+        if (!$pagamento) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pagamento de rifa não encontrado'
+            ], 404);
+        }
+
+        // Atualizar status do pagamento
+        $pagamento->update([
+            'status' => 'PAID',
+            'paid_at' => now()
+        ]);
+
+        // Confirmar compra dos números
+        $numerosSelecionados = is_string($pagamento->numeros_selecionados)
+            ? json_decode((string) $pagamento->numeros_selecionados, true)
+            : $pagamento->numeros_selecionados;
+
+        \App\Models\RifaNumero::where('rifa_id', $pagamento->rifa_id)
+            ->whereIn('numero', $numerosSelecionados)
+            ->update([
+                'status' => 'vendido',
+                'participante_id' => $pagamento->participante_id,
+                'comprado_em' => now()
+            ]);
+
+        // Limpar números selecionados da sessão
+        $chaveSessao = "rifa_{$pagamento->rifa_id}_numeros_selecionados";
+        session()->forget($chaveSessao);
+
+        // Enviar e-mail de comprovante
+        try {
+            $rifa = \App\Models\Rifa::find($pagamento->rifa_id);
+            $participante = \App\Models\RifaParticipante::find($pagamento->participante_id);
+
+            if ($rifa && $participante) {
+                \Illuminate\Support\Facades\Log::info('📧 Tentando enviar e-mail de comprovante (ROTA SIMULAÇÃO):', [
+                    'payment_id' => $pagamento->id,
+                    'participante_id' => $participante->id,
+                    'email' => $participante->email,
+                    'rifa_id' => $rifa->id,
+                    'rifa_titulo' => $rifa->titulo
+                ]);
+
+                \Illuminate\Support\Facades\Mail::to($participante->email)->send(new \App\Mail\RifaCompraConfirmadaMail(
+                    $pagamento,
+                    $rifa,
+                    $participante
+                ));
+
+                \Illuminate\Support\Facades\Log::info('✅ E-mail de comprovante enviado com sucesso (ROTA SIMULAÇÃO):', [
+                    'payment_id' => $pagamento->id,
+                    'participante_id' => $participante->id,
+                    'email' => $participante->email,
+                    'rifa_id' => $rifa->id
+                ]);
+            } else {
+                \Illuminate\Support\Facades\Log::warning('⚠️ Não foi possível enviar e-mail - dados faltando (ROTA SIMULAÇÃO):', [
+                    'rifa_existe' => $rifa ? 'sim' : 'não',
+                    'participante_existe' => $participante ? 'sim' : 'não',
+                    'rifa_id' => $pagamento->rifa_id,
+                    'participante_id' => $pagamento->participante_id
+                ]);
+            }
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('❌ Erro ao enviar e-mail de comprovante (ROTA SIMULAÇÃO):', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'payment_id' => $pagamento->id
+            ]);
+        }
+
+        // Registrar log
+        \Illuminate\Support\Facades\Log::info('Pagamento PIX de rifa simulado', [
+            'order_id' => $order_id,
+            'rifa_id' => $pagamento->rifa_id,
+            'participante_id' => $pagamento->participante_id,
+            'numeros_vendidos' => $numerosSelecionados,
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pagamento PIX de rifa simulado com sucesso',
+            'data' => [
+                'order_id' => $order_id,
+                'status' => 'PAID',
+                'paid_at' => $pagamento->paid_at,
+                'numeros_vendidos' => $numerosSelecionados
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Illuminate\Support\Facades\Log::error('Erro ao simular pagamento PIX de rifa', [
+            'erro' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Erro ao simular pagamento PIX de rifa: ' . $e->getMessage(),
+            'debug' => [
+                'ambiente' => app()->environment(),
+                'erro_completo' => $e->getMessage(),
+                'linha' => $e->getLine(),
+                'arquivo' => $e->getFile()
+            ]
+        ], 500);
+    }
+})->middleware('web')->name('dev.simular.pix.rifa');
+
+// Rota de teste para simular compensação do último PIX pendente (funciona em todos os ambientes para testes)
+Route::get('/dev/simular-ultimo-pix', function () {
+    // Permitir em todos os ambientes para testes (remover restrição de ambiente)
+    // if (!app()->environment('local', 'development')) {
+    //     abort(404);
+    // }
+
+    try {
+        // Debug: Verificar todos os pagamentos PIX
+        $todosPagamentosPix = \App\Models\Payment::where('payment_type', 'pix')->get();
+        $pagamentosPendentes = \App\Models\Payment::where('payment_type', 'pix')
+            ->whereNotIn('status', ['PAID', 'COMPLETED'])
+            ->get();
+
+        \Illuminate\Support\Facades\Log::info('Debug simular-ultimo-pix:', [
+            'total_pagamentos_pix' => $todosPagamentosPix->count(),
+            'pagamentos_pendentes' => $pagamentosPendentes->count(),
+            'status_disponiveis' => $todosPagamentosPix->pluck('status')->unique()->toArray(),
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        // Buscar o último pagamento PIX pendente
+        $pagamento = \App\Models\Payment::where('payment_type', 'pix')
+            ->whereNotIn('status', ['PAID', 'COMPLETED'])
+            ->latest()
+            ->first();
+
+        if (!$pagamento) {
+            // Se não há pagamentos pendentes, criar um de teste
+            $pagamentoTeste = \App\Models\Payment::create([
+                'order_id' => 'TEST_' . time(),
+                'payment_type' => 'pix',
+                'status' => 'PENDING',
+                'amount' => 10.00, // R$ 10,00
+                'customer_name' => 'Usuário Teste',
+                'customer_email' => 'teste@exemplo.com',
+                'customer_cpf' => '123.456.789-00',
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
+
+            \Illuminate\Support\Facades\Log::info('Pagamento de teste criado:', [
+                'order_id' => $pagamentoTeste->order_id,
+                'status' => $pagamentoTeste->status
+            ]);
+
+            $pagamento = $pagamentoTeste;
+        }
+
+        // Atualizar status do pagamento
+        $pagamento->update([
+            'status' => 'PAID',
+            'paid_at' => now()
+        ]);
+
+        // ✅ Finalizar serviço relacionado (Sincronizar músicas licenciadas e gerar contratos)
+        try {
+            $service = new \App\Services\ContractService();
+            $service->finalizePaymentService($pagamento);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Erro ao finalizar serviço na simulação do último PIX: " . $e->getMessage());
+        }
+
+        // Registrar log
+        \Illuminate\Support\Facades\Log::info('Último pagamento PIX simulado', [
+            'order_id' => $pagamento->order_id,
+            'status_anterior' => $pagamento->getOriginal('status'),
+            'status_novo' => $pagamento->status,
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Último pagamento PIX simulado com sucesso',
+            'data' => [
+                'order_id' => $pagamento->order_id,
+                'status' => $pagamento->status,
+                'paid_at' => $pagamento->paid_at,
+                'debug_info' => [
+                    'total_pagamentos_pix' => $todosPagamentosPix->count(),
+                    'pagamentos_pendentes_antes' => $pagamentosPendentes->count(),
+                    'pagamento_processado' => $pagamento->order_id,
+                    'ambiente' => app()->environment()
+                ]
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Illuminate\Support\Facades\Log::error('Erro ao simular último pagamento PIX', [
+            'erro' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Erro ao simular pagamento PIX: ' . $e->getMessage(),
+            'debug' => [
+                'ambiente' => app()->environment(),
+                'erro_completo' => $e->getMessage(),
+                'linha' => $e->getLine(),
+                'arquivo' => $e->getFile()
+            ]
+        ], 500);
+    }
+})->middleware('web')->name('dev.simular.ultimo.pix');
+
+// Rotas para página de sucesso do pagamento
+Route::get('/licenciamento/sucesso', function (Request $request) {
+    // Verificar se tem order_id
+    if (!$request->has('order_id')) {
+        return redirect()->route('liberafacil.tool');
+    }
+    return view('liberacao.sucesso');
+})->name('liberacao.sucesso');
+
+// Rota para gerar contrato após pagamento
+Route::get('/licenciamento/gerar-contrato', [ContratoController::class, 'gerarContratoAposPagamento'])
+    ->name('liberacao.gerar-contrato');
+
+// Rota para gerar contrato via créditos
+Route::post('/licenciamento/gerar-com-creditos', [ContratoController::class, 'gerarContratoComCreditos'])
+    ->name('liberacao.gerar-com-creditos');
+
+// Rota para testar layout do contrato
+Route::get('/licenciamento/teste-layout', [ContratoController::class, 'testeLayout'])
+    ->name('liberacao.teste-layout');
+
+// Rota para novo contrato
+Route::get('/licenciamento/novo', function () {
+    return redirect()->route('liberafacil.tool');
+})->name('liberacao.nova');
+
+// APIs de busca e salvamento para reutilização de dados (Artistas, Responsáveis e Cedentes)
+Route::middleware(['auth'])->group(function () {
+    Route::post('/licenciamento/perfil/salvar', [LiberacaoPerfilController::class, 'salvar'])->name('liberacao.perfil.salvar');
+    Route::get('/licenciamento/perfil/buscar', [LiberacaoPerfilController::class, 'buscar'])->name('liberacao.perfil.buscar');
+    Route::post('/licenciamento/perfil/vincular', [LiberacaoPerfilController::class, 'vincular'])->name('liberacao.perfil.vincular');
+    Route::post('/licenciamento/perfil/assumir-proprio', [LiberacaoPerfilController::class, 'assumirProprio'])->name('liberacao.perfil.assumir-proprio');
+    Route::delete('/licenciamento/perfil/{id}', [LiberacaoPerfilController::class, 'deletar'])->name('liberacao.perfil.deletar');
+});
+
+// Rotas públicas para importar e exportar JSON de backup criptografado
+Route::post('/licenciamento/perfil/exportar-criptografado', [LiberacaoPerfilController::class, 'exportarCriptografado'])->name('liberacao.perfil.exportar');
+Route::post('/licenciamento/perfil/importar-criptografado', [LiberacaoPerfilController::class, 'importarCriptografado'])->name('liberacao.perfil.importar');
+
+
+// Rota para verificar o código de validação da assinatura
+Route::post('/pagamentos/verificar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])->name('pagamentos.verificarCodigo');
+
+// Rota para validar código de assinatura digital (novo fluxo)
+Route::post('/assinatura/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])->name('assinatura.validar-codigo');
+
+// Rota para servir o novo arquivo JSON de cidades
+Route::get('/database/backup/cidades.json', function () {
+    $filePath = database_path('backup/cidades.json');
+
+    if (!File::exists($filePath)) {
+        abort(404, 'Arquivo de cidades não encontrado');
+    }
+
+    return response()->file($filePath, [
+        'Content-Type' => 'application/json',
+        'Cache-Control' => 'public, max-age=86400', // Cache por 24 horas
+    ]);
+})->name('cidades.novo.json');
+
+// Rotas de teste para cupons (apenas em ambiente de desenvolvimento)
+if (app()->environment('local')) {
+    Route::post('/teste/cupons/aplicar', function (\Illuminate\Http\Request $request) {
+        try {
+            $codigoCupom = $request->input('codigo_cupom');
+            $usuarioId = $request->input('usuario_id', 'user_' . time());
+
+            // Simular delay para tornar o teste mais realista
+            usleep(rand(100000, 500000));
+
+            $cupom = \App\Models\Coupon::where('codigo', $codigoCupom)->first();
+
+            if (!$cupom) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cupom não encontrado',
+                    'usuario_id' => $usuarioId
+                ]);
+            }
+
+            if (!$cupom->estaValido()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cupom inválido ou já está sendo usado',
+                    'usuario_id' => $usuarioId
+                ]);
+            }
+
+            // Criar pagamento fictício
+            $payment = \App\Models\Payment::create([
+                'reference_id' => "TESTE_HTTP_{$usuarioId}_" . time(),
+                'customer_name' => "Usuário HTTP {$usuarioId}",
+                'customer_email' => "teste{$usuarioId}@example.com",
+                'customer_cpf' => '12345678901',
+                'amount' => 15.00,
+                'payment_type' => 'test',
+                'status' => 'WAITING'
+            ]);
+
+            // Tentar reservar o cupom
+            $cupom->reservar($payment->id, 30);
+
+            // Simular processamento
+            sleep(1);
+
+            // Confirmar uso
+            $cupom->confirmarUso();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cupom aplicado com sucesso!',
+                'usuario_id' => $usuarioId,
+                'payment_id' => $payment->id,
+                'desconto' => $cupom->percentual_desconto > 0 ? $cupom->percentual_desconto . '%' : 'R$ ' . $cupom->valor_desconto
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'usuario_id' => $usuarioId ?? 'desconhecido'
+            ]);
+        }
+    })->name('teste.cupons.aplicar');
+
+    Route::get('/teste/cupons/status/{codigo}', function ($codigo) {
+        $cupom = \App\Models\Coupon::where('codigo', $codigo)->first();
+
+        if (!$cupom) {
+            return response()->json(['error' => 'Cupom não encontrado'], 404);
+        }
+
+        return response()->json([
+            'codigo' => $cupom->codigo,
+            'ativo' => $cupom->ativo,
+            'utilizado_em' => $cupom->utilizado_em ? $cupom->utilizado_em->format('Y-m-d H:i:s') : null,
+            'reservado_ate' => $cupom->reservado_ate ? $cupom->reservado_ate->format('Y-m-d H:i:s') : null,
+            'payment_id' => $cupom->payment_id,
+            'desconto' => $cupom->percentual_desconto > 0 ? $cupom->percentual_desconto . '%' : 'R$ ' . $cupom->valor_desconto,
+            'valido' => $cupom->estaValido()
+        ]);
+    })->name('teste.cupons.status');
+}
+
+/*
+// 🧪 DEV: Preview dos PDFs de Autorização e Revogação (apenas em ambiente local)
+if (app()->environment('local', 'development')) {
+
+    Route::get('/dev/preview-pdf/autorizacao', function () {
+        $platformSettings = \App\Models\Setting::whereIn('key', [
+            'platform_razao_social', 'platform_cnpj', 'platform_nome_fantasia',
+            'platform_address', 'platform_email',
+        ])->pluck('value', 'key');
+
+        $fakeUser = (object)[
+            'name'  => 'João Silva (Preview)',
+            'cpf'   => '123.456.789-00',
+            'email' => 'compositor@example.com',
+        ];
+        $fakeAuth = (object)[
+            'id'          => 999,
+            'verified_at' => now()->subDays(30),
+            'revoked_at'  => now()
+        ];
+        $fakeHash = str_repeat('a1b2c3d4e5f6', 6);
+
+        $data = [
+            'user'             => $fakeUser,
+            'auth'             => $fakeAuth,
+            'date'             => now()->format('d/m/Y H:i:s'),
+            'ip'               => '127.0.0.1',
+            'hashes'           => ['sha256' => $fakeHash, 'sha512' => $fakeHash, 'md5' => md5($fakeHash)],
+            'platform_razao'   => $platformSettings['platform_razao_social']   ?? 'COMPOSITOR.TOP',
+            'platform_cnpj'    => $platformSettings['platform_cnpj']           ?? '52.279.912/0001-50',
+            'platform_fantasia'=> $platformSettings['platform_nome_fantasia']  ?? 'Compositor.Top',
+            'platform_address' => $platformSettings['platform_address']        ?? 'Rua José Alves, 40, Nova Brasília de Itapuã, Salvador-BA, 41611-125',
+            'platform_email'   => $platformSettings['platform_email']          ?? 'contato@compositor.top',
+        ];
+
+        $viewHtml = view('pdfs.composer_authorization', $data)->render();
+        $pdfContent = \Spatie\Browsershot\Browsershot::html($viewHtml)
+            ->setNodeBinary('/usr/local/bin/node')
+            ->setNpmBinary('/usr/local/bin/npm')
+            ->format('A4')
+            ->margins(10, 10, 10, 10)
+            ->scale(1)
+            ->showBackground()
+            ->emulateMedia('print')
+            ->waitUntilNetworkIdle()
+            ->delay(300)
+            ->pdf();
+
+        return response()->make($pdfContent, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="preview_autorizacao.pdf"'
+        ]);
+    })->name('dev.preview.pdf.autorizacao');
+
+    Route::get('/dev/preview-pdf/revogacao', function () {
+        $platformSettings = \App\Models\Setting::whereIn('key', [
+            'platform_razao_social', 'platform_cnpj', 'platform_nome_fantasia',
+            'platform_address', 'platform_email',
+        ])->pluck('value', 'key');
+
+        $fakeUser = (object)[
+            'name'  => 'João Silva (Preview)',
+            'cpf'   => '123.456.789-00',
+            'email' => 'compositor@example.com',
+        ];
+        $fakeAuth = (object)[
+            'id'          => 999,
+            'verified_at' => now()->subDays(30),
+            'revoked_at'  => now()
+        ];
+        $fakeHash = str_repeat('a1b2c3d4e5f6', 6);
+
+        $data = [
+            'user'             => $fakeUser,
+            'auth'             => $fakeAuth,
+            'date'             => now()->format('d/m/Y H:i:s'),
+            'ip'               => '127.0.0.1',
+            'hashes'           => ['sha256' => $fakeHash, 'sha512' => $fakeHash, 'md5' => md5($fakeHash)],
+            'platform_razao'   => $platformSettings['platform_razao_social']   ?? 'COMPOSITOR.TOP',
+            'platform_cnpj'    => $platformSettings['platform_cnpj']           ?? '52.279.912/0001-50',
+            'platform_fantasia'=> $platformSettings['platform_nome_fantasia']  ?? 'Compositor.Top',
+            'platform_address' => $platformSettings['platform_address']        ?? 'Rua José Alves, 40, Nova Brasília de Itapuã, Salvador-BA, 41611-125',
+            'platform_email'   => $platformSettings['platform_email']          ?? 'contato@compositor.top',
+        ];
+
+        $viewHtml = view('pdfs.composer_revocation', $data)->render();
+        $pdfContent = \Spatie\Browsershot\Browsershot::html($viewHtml)
+            ->setNodeBinary('/usr/local/bin/node')
+            ->setNpmBinary('/usr/local/bin/npm')
+            ->format('A4')
+            ->margins(10, 10, 10, 10)
+            ->scale(1)
+            ->showBackground()
+            ->emulateMedia('print')
+            ->waitUntilNetworkIdle()
+            ->delay(300)
+            ->pdf();
+
+        return response()->make($pdfContent, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="preview_revogacao.pdf"'
+        ]);
+    })->name('dev.preview.pdf.revogacao');
+
+}
+*/
+
+// 🔧 DEV: Rota para alternar plano do usuário de teste (ID 26)
+// Disponível apenas em ambiente local
+Route::post('/dev/toggle-user-plan', function (\Illuminate\Http\Request $request) {
+    if (!app()->environment('local', 'development')) {
+        abort(404);
+    }
+
+    $user = \App\Models\User::find(26);
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Usuário 26 não encontrado.'], 404);
+    }
+
+    if ($user->credits > 0) {
+        // Está pago → vira free
+        $user->update(['credits' => 0]);
+        $newPlan = 'free';
+    } else {
+        // Está free → ganha 22 créditos
+        $user->update(['credits' => 22]);
+        $newPlan = 'paid';
+    }
+
+    return response()->json([
+        'success' => true,
+        'plan'    => $newPlan,
+        'credits' => $user->credits,
+    ]);
+})->middleware('web')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])->name('dev.toggle.user.plan');
+
+// ✅ ROTAS ESPECÍFICAS PARA O SUBDOMÍNIO DE VALIDAÇÃO
+// Essas rotas são executadas quando o subdomínio for 'validar'
+$validarDomain = app()->environment('local', 'development') ? 'validar.compositortop.local' : 'validar.compositor.top';
+Route::domain($validarDomain)->group(function () {
+
+    // Página inicial do subdomínio de validação
+    Route::get('/', function () {
+        return view('validacao.home');
+    })->name('validacao.home');
+
+    // ✅ NOVA ROTA: Página de validação da assinatura digital
+    Route::get('/assinatura', function () {
+        return view('validacao.upload-documento');
+    })->name('validacao.assinatura.home');
+
+    // ✅ NOVA ROTA: Página de sucesso da validação
+    Route::get('/assinatura/sucesso', function () {
+        return view('validacao.sucesso-validacao');
+    })->name('validacao.assinatura.sucesso');
+
+    // ✅ NOVA ROTA: Página de validação com order_id para assinatura
+    Route::get('/assinatura/{order_id}', function ($order_id) {
+        // Verificar se o pagamento existe
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return view('validacao.erro', [
+                'erro' => 'Código de pedido não encontrado.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se tem assinatura digital
+        if ($payment->value_signature <= 0) {
+            return view('validacao.erro', [
+                'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se já foi validado
+        if ($payment->signature_validated_at) {
+            return view('validacao.ja_validado', [
+                'payment' => $payment,
+                'validado_em' => $payment->signature_validated_at
+            ]);
+        }
+
+        return view('validacao.validar', [
+            'payment' => $payment
+        ]);
+    })->name('validacao.assinatura.validar');
+
+    // Página de validação com order_id (rota antiga mantida para compatibilidade)
+    Route::get('/validar/{order_id}', function ($order_id) {
+        // Verificar se o pagamento existe
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return view('validacao.erro', [
+                'erro' => 'Código de pedido não encontrado.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se tem assinatura digital
+        if ($payment->value_signature <= 0) {
+            return view('validacao.erro', [
+                'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se já foi validado
+        if ($payment->signature_validated_at) {
+            return view('validacao.ja_validado', [
+                'payment' => $payment,
+                'validado_em' => $payment->signature_validated_at
+            ]);
+        }
+
+        return view('validacao.validar', [
+            'payment' => $payment
+        ]);
+    })->name('validacao.validar');
+
+    // API para validar código via subdomínio
+    Route::post('/api/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])
+        ->name('validacao.api.validar-codigo');
+
+    // API para validar documento comparando hashes
+    Route::post('/api/validar-documento', [PagBankController::class, 'validarDocumento'])
+        ->name('validacao.api.validar-documento')
+        ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+    // Página para verificar status de validação
+    Route::get('/status/{order_id}', function ($order_id) {
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pagamento não encontrado'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'order_id' => $payment->order_id,
+            'customer_name' => $payment->customer_name,
+            'customer_email' => $payment->customer_email,
+            'has_signature' => $payment->value_signature > 0,
+            'is_validated' => $payment->signature_validated_at ? true : false,
+            'validated_at' => $payment->signature_validated_at,
+            'payment_status' => $payment->status
+        ]);
+    })->name('validacao.status');
+});
+
+// ✅ ROTAS PARA AMBIENTE LOCAL/DESENVOLVIMENTO - Simular subdomínio
+// Durante desenvolvimento, você pode acessar via: http://localhost:8000/validar/*
+if (app()->environment('local', 'development')) {
+    Route::group(['prefix' => 'validar', 'as' => 'dev.validacao.'], function () {
+
+        Route::get('/', function () {
+            return view('validacao.upload-documento');
+        })->name('home');
+
+        Route::get('/assinatura', function () {
+            return view('validacao.upload-documento');
+        })->name('assinatura.home');
+
+        Route::get('/assinatura/sucesso', function () {
+            return view('validacao.sucesso-validacao');
+        })->name('assinatura.sucesso');
+
+        Route::get('/sucesso', function () {
+            return view('validacao.sucesso-validacao');
+        })->name('sucesso');
+
+        Route::get('/{order_id}', function ($order_id) {
+            $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+            if (!$payment) {
+                return view('validacao.erro', [
+                    'erro' => 'Código de pedido não encontrado.',
+                    'order_id' => $order_id
+                ]);
+            }
+
+            if ($payment->value_signature <= 0) {
+                return view('validacao.erro', [
+                    'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                    'order_id' => $order_id
+                ]);
+            }
+
+            if ($payment->signature_validated_at) {
+                return view('validacao.ja_validado', [
+                    'payment' => $payment,
+                    'validado_em' => $payment->signature_validated_at
+                ]);
+            }
+
+            return view('validacao.validar', [
+                'payment' => $payment
+            ]);
+        })->name('validar');
+
+        Route::post('/api/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])
+            ->name('api.validar-codigo');
+
+        Route::post('/api/validar-documento', [PagBankController::class, 'validarDocumento'])
+            ->name('api.validar-documento')
+            ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+        Route::get('/status/{order_id}', function ($order_id) {
+            $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+            if (!$payment) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pagamento não encontrado'
+                ], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'order_id' => $payment->order_id,
+                'customer_name' => $payment->customer_name,
+                'customer_email' => $payment->customer_email,
+                'has_signature' => $payment->value_signature > 0,
+                'is_validated' => $payment->signature_validated_at ? true : false,
+                'validated_at' => $payment->signature_validated_at,
+                'payment_status' => $payment->status
+            ]);
+        })->name('status');
+    });
+}
+
+// Rotas de autenticação por telefone
+Route::get('/acesso', [AuthPhoneController::class, 'showLoginForm'])->name('acesso');
+// Rota de login administrativo (nova tela personalizada em React/Inertia)
+Route::get('/login', function () {
+    $isAuth = Auth::check();
+    $activeRoles = $isAuth ? Auth::user()->activeRoles()->get() : collect();
+    $rolesCount = $activeRoles->count();
+
+    if ($isAuth && !request()->has('select_profile')) {
+        $user = Auth::user();
+        if ($rolesCount <= 1 || session('active_role')) {
+            $firstRole = session('active_role') ?: ($user->activeRoles()->first()->slug ?? 'user');
+            $targetUrl = '/escritorio-virtual';
+            if (request()->has('redirect_to')) return redirect(request()->input('redirect_to'));
+            return redirect($targetUrl);
+        }
+    }
+    return \Inertia\Inertia::render('Auth/Login', [
+        'needs_profile_selection' => $isAuth && $rolesCount > 1,
+        'roles' => $activeRoles->map(fn($r) => ['id' => $r->id, 'name' => $r->name, 'slug' => $r->slug])->values()->all()
+    ]);
+})->name('login');
+
+Route::post('/login', [AuthPhoneController::class, 'login'])->name('login.post');
+
+Route::post('/auth/select-role', [AuthPhoneController::class, 'selectRole'])->middleware('auth')->name('auth.select-role');
+
+Route::match(['GET', 'POST'], '/admin', function () {
+    if (Auth::check()) {
+        $user = Auth::user();
+        $roles = $user->activeRoles()->get();
+        if ($roles->count() > 1) {
+            return \Inertia\Inertia::render('Auth/Login');
+        }
+        
+        $primaryRole = $roles->first();
+        $targetUrl = '/escritorio-virtual';
+        return redirect($targetUrl);
+    }
+    return \Inertia\Inertia::render('Auth/Login');
+})->name('admin.login');
+
+Route::post('/acesso', [AuthPhoneController::class, 'login'])->name('acesso.login');
+Route::post('/logout-acesso', [AuthPhoneController::class, 'logout'])->name('logout.acesso');
+Route::post('/auth/logout', [HitmakerAuthController::class, 'logout'])->name('auth.logout.global');
+
+// Rota do dashboard administrativo (DEVE vir ANTES das rotas de projetos)
+Route::get('/admin/dashboard', [App\Http\Controllers\AdminUserController::class, 'dashboard'])->middleware(['auth', 'admin'])->name('admin.dashboard');
+
+// Rotas para perfil completo
+Route::middleware(['auth', 'admin'])->group(function () {
+    Route::get('/admin/profile/complete', [App\Http\Controllers\ProfileCompleteController::class, 'edit'])->name('profile.complete.edit');
+    Route::put('/admin/profile/complete', [App\Http\Controllers\ProfileCompleteController::class, 'update'])->name('profile.complete.update');
+    Route::post('/admin/profile/complete/remove-photo', [App\Http\Controllers\ProfileCompleteController::class, 'removePhoto'])->name('profile.complete.remove-photo');
+    Route::post('/admin/profile/complete/validate-cpf', [App\Http\Controllers\ProfileCompleteController::class, 'validateCpf'])->name('profile.complete.validate-cpf');
+    Route::post('/admin/profile/complete/buscar-cep', [App\Http\Controllers\ProfileCompleteController::class, 'buscarCep'])->name('profile.complete.buscar-cep');
+});
+
+
+// Rotas para projetos específicos
+Route::group(['prefix' => '{project}'], function () {
+    // Landing page do projeto (sem middleware)
+    Route::get('/', [ProjectController::class, 'landing'])->name('project.landing');
+
+    // Login do projeto (sem middleware)
+    Route::get('/login', [ProjectController::class, 'showLoginForm'])->name('project.login.show');
+    Route::post('/login', [ProjectController::class, 'login'])->name('project.login');
+
+    // Área restrita do projeto (com middleware)
+    Route::group(['middleware' => ['project.access']], function () {
+        Route::get('/dashboard', [ProjectController::class, 'dashboard'])->name('project.dashboard');
+        Route::post('/logout', [ProjectController::class, 'logout'])->name('project.logout');
+    });
+});
+
+// Rotas de perfil do usuário
+Route::group(['middleware' => ['auth', 'upload.limits', 'upload.errors']], function () {
+    Route::get('/profile/edit', [App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile/update', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile/remove-photo', [App\Http\Controllers\ProfileController::class, 'removePhoto'])->name('profile.remove-photo');
+    Route::post('/profile/switch-role', [App\Http\Controllers\ProfileController::class, 'switchRole'])->name('profile.switch-role');
+    Route::post('/profile/banking', [App\Http\Controllers\ProfileController::class, 'updateBanking'])->name('profile.update-banking');
+    
+    // Rotas KYC do usuário
+    Route::post('/profile/kyc/document', [App\Http\Controllers\KycUploadController::class, 'uploadDocument'])->name('profile.kyc.upload-document');
+    Route::post('/profile/kyc/selfie', [App\Http\Controllers\KycUploadController::class, 'uploadSelfie'])->name('profile.kyc.upload-selfie');
+    Route::post('/profile/kyc/generate-phone-code', [App\Http\Controllers\KycUploadController::class, 'generatePhoneCode'])->name('profile.kyc.generate-phone-code');
+});
+
+// Exemplos de rotas protegidas por permissões (para demonstração)
+Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function () {
+
+    // Rotas de efetivação de repasses (Financeiro Admin)
+    Route::prefix('financeiro')->name('admin.financeiro.')->group(function () {
+        Route::get('/efetivacao-licenciamentos', [App\Http\Controllers\Admin\PayoutReleaseController::class, 'index'])->name('payouts.index');
+        Route::post('/efetivacao-licenciamentos/batch-release', [App\Http\Controllers\Admin\PayoutReleaseController::class, 'batchRelease'])->name('payouts.batch-release');
+        Route::post('/efetivacao-licenciamentos/{id}/efetivar', [App\Http\Controllers\Admin\PayoutReleaseController::class, 'release'])->name('payouts.release');
+
+        // Gerenciamento de Saques (withdrawal_requested)
+        Route::get('/saques', [App\Http\Controllers\Admin\WithdrawalController::class, 'index'])->name('saques.index');
+        Route::post('/saques/{id}/upload-proof', [App\Http\Controllers\Admin\WithdrawalController::class, 'uploadProof'])->name('saques.upload-proof');
+        Route::post('/saques/{id}/dar-baixa', [App\Http\Controllers\Admin\WithdrawalController::class, 'darBaixa'])->name('saques.dar-baixa');
+
+        // Simulador & Auditoria Financeira
+        Route::get('/simulador-auditoria', [App\Http\Controllers\Admin\FinancialSimulationController::class, 'index'])->name('simulador-auditoria.index');
+        Route::post('/simulador-auditoria/simulate', [App\Http\Controllers\Admin\FinancialSimulationController::class, 'simulate'])->name('simulador-auditoria.simulate');
+        Route::get('/simulador-auditoria/audit/{id}', [App\Http\Controllers\Admin\FinancialSimulationController::class, 'audit'])->name('simulador-auditoria.audit');
+        Route::post('/simulador-auditoria/export-pdf', [App\Http\Controllers\Admin\FinancialSimulationController::class, 'exportPdf'])->name('simulador-auditoria.export-pdf');
+    });
+
+    // Rota de Auditoria Global
+    Route::get('/auditoria', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('admin.auditoria.index');
+    Route::get('/auditoria/forense', [App\Http\Controllers\Admin\ActivityLogController::class, 'forense'])->name('admin.auditoria.forense');
+    Route::post('/auditoria/forense/pesquisar', [App\Http\Controllers\Admin\ActivityLogController::class, 'pesquisarForense'])->name('admin.auditoria.forense.pesquisar');
+
+    // Controladoria & Inteligência Financeira
+    Route::prefix('controladoria')->name('admin.controladoria.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\ControladoriaController::class, 'index'])->name('index');
+        Route::get('/metrics', [App\Http\Controllers\Admin\ControladoriaController::class, 'getMetrics'])->name('metrics');
+        Route::post('/financial-params', [App\Http\Controllers\Admin\ControladoriaController::class, 'updateFinancialParams'])->name('params.update');
+    });
+
+    // Rotas administrativas KYC
+    Route::prefix('kyc')->name('admin.kyc.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\KycController::class, 'index'])->name('index');
+        Route::get('/users/{user}', [App\Http\Controllers\Admin\KycController::class, 'show'])->name('show');
+        Route::post('/users/{user}/verify-phone', [App\Http\Controllers\Admin\KycController::class, 'verifyPhone'])->name('verify-phone');
+        Route::post('/users/{user}/verify-cpf', [App\Http\Controllers\Admin\KycController::class, 'verifyCpf'])->name('verify-cpf');
+        Route::post('/users/{user}/approve-document', [App\Http\Controllers\Admin\KycController::class, 'approveDocument'])->name('approve-document');
+        Route::post('/users/{user}/reject-document', [App\Http\Controllers\Admin\KycController::class, 'rejectDocument'])->name('reject-document');
+        Route::post('/users/{user}/approve-selfie', [App\Http\Controllers\Admin\KycController::class, 'approveSelfie'])->name('approve-selfie');
+        Route::post('/users/{user}/reject-selfie', [App\Http\Controllers\Admin\KycController::class, 'rejectSelfie'])->name('reject-selfie');
+        Route::post('/users/{user}/approve-withdrawal', [App\Http\Controllers\Admin\KycController::class, 'approveWithdrawal'])->name('approve-withdrawal');
+        Route::get('/view-document/{user}/{side}', [App\Http\Controllers\Admin\KycController::class, 'viewDocument'])->name('view-document');
+        Route::get('/view-selfie/{user}', [App\Http\Controllers\Admin\KycController::class, 'viewSelfie'])->name('view-selfie');
+    });
+
+    // Rotas de Curadoria de Músicas
+    Route::prefix('curadoria')->name('admin.curatorship.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\CuratorshipController::class, 'index'])->name('index');
+        Route::get('/history', [App\Http\Controllers\Admin\CuratorshipController::class, 'history'])->name('history');
+        Route::post('/{id}/approve', [App\Http\Controllers\Admin\CuratorshipController::class, 'approve'])->name('approve');
+        Route::post('/{id}/reject', [App\Http\Controllers\Admin\CuratorshipController::class, 'reject'])->name('reject');
+    });
+
+    // Rotas de usuários
+    Route::middleware('permission:users.view')->group(function () {
+        Route::get('/users', [App\Http\Controllers\AdminUserController::class, 'index'])->name('admin.users.index');
+
+        Route::middleware('permission:users.create')->group(function () {
+            Route::get('/users/create', [App\Http\Controllers\AdminUserController::class, 'create'])->name('admin.users.create');
+            Route::post('/users', [App\Http\Controllers\AdminUserController::class, 'store'])->name('admin.users.store');
+        });
+
+        Route::middleware('permission:users.edit')->group(function () {
+            Route::get('/users/{usuario}/edit', [App\Http\Controllers\AdminUserController::class, 'edit'])->name('admin.users.edit');
+            Route::put('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'update'])->name('admin.users.update');
+            Route::put('/users/{usuario}/password', [App\Http\Controllers\AdminUserController::class, 'updatePassword'])->name('admin.users.password.update');
+        });
+
+        Route::middleware('permission:users.delete')->group(function () {
+            Route::delete('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'destroy'])->name('admin.users.destroy');
+        });
+
+        // Rotas para permissões individuais
+        Route::get('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'editPermissions'])->name('admin.users.permissions');
+        Route::put('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'updatePermissions'])->name('admin.users.permissions.update');
+    });
+
+    // Rotas de configurações de projetos
+    Route::middleware(['permission:projects.manage', 'upload.limits', 'upload.errors'])->group(function () {
+        Route::get('/project-settings', [App\Http\Controllers\ProjectSettingsController::class, 'index'])->name('admin.project-settings.index');
+        Route::get('/project-settings/create', [App\Http\Controllers\ProjectSettingsController::class, 'create'])->name('admin.project-settings.create');
+        Route::post('/project-settings', [App\Http\Controllers\ProjectSettingsController::class, 'store'])->name('admin.project-settings.store');
+        Route::get('/project-settings/{project}', [App\Http\Controllers\ProjectSettingsController::class, 'show'])->name('admin.project-settings.show');
+        Route::get('/project-settings/{project}/edit', [App\Http\Controllers\ProjectSettingsController::class, 'edit'])->name('admin.project-settings.edit');
+        Route::put('/project-settings/{project}', [App\Http\Controllers\ProjectSettingsController::class, 'update'])->name('admin.project-settings.update');
+        Route::get('/project-settings/{project}/preview', [App\Http\Controllers\ProjectSettingsController::class, 'preview'])->name('admin.project-settings.preview');
+        Route::delete('/project-settings/{project}/reset', [App\Http\Controllers\ProjectSettingsController::class, 'reset'])->name('admin.project-settings.reset');
+    });
+
+    // Rotas de relatórios
+    Route::middleware('permission:reports.view')->group(function () {
+        Route::get('/reports', function () {
+            return response()->json(['message' => 'Lista de relatórios - Acesso permitido']);
+        })->name('admin.reports.index');
+
+        Route::middleware('permission:reports.generate')->group(function () {
+            Route::post('/reports/generate', function () {
+                return response()->json(['message' => 'Relatório gerado - Acesso permitido']);
+            })->name('admin.reports.generate');
+        });
+
+        Route::middleware('permission:reports.export')->group(function () {
+            Route::get('/reports/export', function () {
+                return response()->json(['message' => 'Relatório exportado - Acesso permitido']);
+            })->name('admin.reports.export');
+        });
+
+        Route::middleware('permission:reports.print')->group(function () {
+            Route::get('/reports/print', function () {
+                return response()->json(['message' => 'Relatório impresso - Acesso permitido']);
+            })->name('admin.reports.print');
+        });
+    });
+
+    // Rotas de arquivos
+    Route::middleware('permission:files.upload')->group(function () {
+        Route::post('/files/upload', function () {
+            return response()->json(['message' => 'Arquivo enviado - Acesso permitido']);
+        })->name('admin.files.upload');
+    });
+
+    Route::middleware('permission:files.download')->group(function () {
+        Route::get('/files/download/{id}', function ($id) {
+            return response()->json(['message' => "Arquivo {$id} baixado - Acesso permitido"]);
+        })->name('admin.files.download');
+    });
+
+    Route::middleware('permission:files.delete')->group(function () {
+        Route::delete('/files/{id}', function ($id) {
+            return response()->json(['message' => "Arquivo {$id} deletado - Acesso permitido"]);
+        })->name('admin.files.destroy');
+    });
+
+    // Rotas de configurações
+    Route::middleware('permission:settings.view')->group(function () {
+        Route::get('/settings', [App\Http\Controllers\Admin\GlobalSettingsController::class, 'index'])->name('admin.settings.index');
+
+        Route::middleware('permission:settings.edit')->group(function () {
+            Route::put('/settings', [App\Http\Controllers\Admin\GlobalSettingsController::class, 'update'])->name('admin.settings.update');
+            
+            // Setting Groups
+            Route::resource('setting-groups', App\Http\Controllers\Admin\SettingGroupController::class)->except(['create', 'show', 'edit'])->names([
+                'index' => 'admin.setting-groups.index',
+                'store' => 'admin.setting-groups.store',
+                'update' => 'admin.setting-groups.update',
+                'destroy' => 'admin.setting-groups.destroy'
+            ]);
+        });
+
+        // Rotas de Plataforma Contábil
+        Route::get('/financial/ledger', [App\Http\Controllers\Admin\Financial\PlatformLedgerController::class, 'index'])->name('admin.financial.ledger');
+
+        // Rotas de Conjuntos de Regras (Financial Rule Sets)
+        Route::get('/financial/rules', [App\Http\Controllers\Admin\FinancialRuleSetsController::class, 'index'])->name('admin.financial.rules.index');
+        Route::post('/financial/rules', [App\Http\Controllers\Admin\FinancialRuleSetsController::class, 'store'])->name('admin.financial.rules.store');
+        Route::put('/financial/rules/{id}', [App\Http\Controllers\Admin\FinancialRuleSetsController::class, 'update'])->name('admin.financial.rules.update');
+        Route::put('/financial/rules/{id}/rules', [App\Http\Controllers\Admin\FinancialRuleSetsController::class, 'saveRules'])->name('admin.financial.rules.save_rules');
+    });
+
+    // Auditoria de Contratos (contratos)
+    Route::get('/contracts', [App\Http\Controllers\Admin\LegalManagementController::class, 'contractsIndex'])->name('contracts.index');
+
+    // Logs Jurídicos (legal_logs)
+    Route::get('/logs', [App\Http\Controllers\Admin\LegalManagementController::class, 'logsIndex'])->name('logs.index');
+
+    // Rotas de permissões (apenas super-admin)
+    // Rotas de permissões (apenas super-admin)
+    Route::middleware('permission:permissions.manage')->group(function () {
+        Route::get('/permissions', function () {
+            return response()->json(['message' => 'Gerenciar permissões - Acesso permitido']);
+        })->name('admin.permissions.index');
+    });
+
+    Route::middleware('permission:roles.manage')->group(function () {
+        Route::get('/roles', [App\Http\Controllers\Admin\RoleController::class, 'index'])->name('admin.roles.index');
+        Route::get('/roles/create', [App\Http\Controllers\Admin\RoleController::class, 'create'])->name('admin.roles.create');
+        Route::post('/roles', [App\Http\Controllers\Admin\RoleController::class, 'store'])->name('admin.roles.store');
+        Route::get('/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'show'])->name('admin.roles.show');
+        Route::get('/roles/{role}/edit', [App\Http\Controllers\Admin\RoleController::class, 'edit'])->name('admin.roles.edit');
+        Route::put('/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'update'])->name('admin.roles.update');
+        Route::delete('/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'destroy'])->name('admin.roles.destroy');
+        Route::post('/roles/{role}/toggle-status', [App\Http\Controllers\Admin\RoleController::class, 'toggleStatus'])->name('admin.roles.toggle-status');
+        Route::get('/roles-permissions', [App\Http\Controllers\Admin\RoleController::class, 'getPermissions'])->name('admin.roles.permissions');
+
+        // Platform Features
+        Route::get('/platform-features', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'index'])->name('admin.platform-features.index');
+        Route::post('/platform-features', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'store'])->name('admin.platform-features.store');
+        Route::get('/platform-features/{platformFeature}', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'show'])->name('admin.platform-features.show');
+        Route::put('/platform-features/{platformFeature}', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'update'])->name('admin.platform-features.update');
+        Route::delete('/platform-features/{platformFeature}', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'destroy'])->name('admin.platform-features.destroy');
+        Route::get('/platform-features-roles', [App\Http\Controllers\Admin\PlatformFeatureController::class, 'getRoles'])->name('admin.platform-features.roles');
+    });
+});
+
+// CRUD de usuários e gerenciamento de permissões (apenas admin)
+Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function () {
+    Route::resource('usuarios', App\Http\Controllers\AdminUserController::class)->names([
+        'index' => 'admin.usuarios.index',
+        'create' => 'admin.usuarios.create',
+        'store' => 'admin.usuarios.store',
+        'show' => 'admin.usuarios.show',
+        'edit' => 'admin.usuarios.edit',
+        'update' => 'admin.usuarios.update',
+        'destroy' => 'admin.usuarios.destroy'
+    ]);
+    Route::resource('musicas', App\Http\Controllers\AdminMusicController::class)->names([
+        'index' => 'admin.musicas.index',
+        'create' => 'admin.musicas.create',
+        'store' => 'admin.musicas.store',
+        'show' => 'admin.musicas.show',
+        'edit' => 'admin.musicas.edit',
+        'update' => 'admin.musicas.update',
+        'destroy' => 'admin.musicas.destroy'
+    ]);
+    Route::middleware('force.json')->group(function () {
+        Route::get('usuarios/{usuario}/permissoes', [App\Http\Controllers\AdminUserController::class, 'editPermissions'])->name('admin.usuarios.permissoes');
+        Route::post('usuarios/{usuario}/permissoes', [App\Http\Controllers\AdminUserController::class, 'updatePermissions'])->name('admin.usuarios.permissoes.update');
+        Route::get('usuarios/{usuario}/roles', [App\Http\Controllers\AdminUserController::class, 'getUserRoles'])->name('admin.usuarios.roles');
+        Route::post('usuarios/{usuario}/roles', [App\Http\Controllers\AdminUserController::class, 'updateUserRoles'])->name('admin.usuarios.roles.update');
+        Route::post('usuarios/{usuario}/remove-photo', [App\Http\Controllers\AdminUserController::class, 'removePhoto'])->name('admin.usuarios.remove-photo');
+    });
+
+    // Rotas para configurações de login dos projetos
+    Route::get('projects/{project}/login-settings', [App\Http\Controllers\Admin\ProjectLoginSettingsController::class, 'edit'])->name('admin.projects.login-settings.edit');
+    Route::put('projects/{project}/login-settings', [App\Http\Controllers\Admin\ProjectLoginSettingsController::class, 'update'])->name('admin.projects.login-settings.update');
+    Route::post('projects/{project}/login-settings/remove-image', [App\Http\Controllers\Admin\ProjectLoginSettingsController::class, 'removeBackgroundImage'])->name('admin.projects.login-settings.remove-image');
+    Route::post('projects/{project}/login-settings/remove-video', [App\Http\Controllers\Admin\ProjectLoginSettingsController::class, 'removeBackgroundVideo'])->name('admin.projects.login-settings.remove-video');
+
+    // Rotas para gerenciar ícones personalizados
+    Route::resource('custom-icons', App\Http\Controllers\Admin\CustomIconController::class)->names([
+        'index' => 'admin.custom-icons.index',
+        'create' => 'admin.custom-icons.create',
+        'store' => 'admin.custom-icons.store',
+        'show' => 'admin.custom-icons.show',
+        'edit' => 'admin.custom-icons.edit',
+        'update' => 'admin.custom-icons.update',
+        'destroy' => 'admin.custom-icons.destroy'
+    ]);
+    Route::post('custom-icons/{customIcon}/toggle', [App\Http\Controllers\Admin\CustomIconController::class, 'toggle'])->name('admin.custom-icons.toggle');
+
+    // Rotas específicas ANTES do resource (para evitar conflito)
+    Route::get('music-categories/main-genres', function () {
+        try {
+            $genres = \App\Models\MusicCategory::mainGenres()->active()->orderBy('name')->get();
+            return response()->json([
+                'success' => true,
+                'data' => $genres,
+                'count' => $genres->count()
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ], 500);
+        }
+    })->name('music-categories.main-genres');
+
+    Route::get('music-categories/{id}/subgenres', function ($id) {
+        $subgenres = \App\Models\MusicCategory::find($id)->activeChildren()->orderBy('name')->get();
+        return response()->json($subgenres);
+    })->name('music-categories.subgenres');
+
+    // Rotas para gerenciar categorias musicais
+    Route::resource('music-categories', App\Http\Controllers\Admin\MusicCategoryController::class)->names([
+        'index' => 'admin.music-categories.index',
+        'create' => 'admin.music-categories.create',
+        'store' => 'admin.music-categories.store',
+        'show' => 'admin.music-categories.show',
+        'edit' => 'admin.music-categories.edit',
+        'update' => 'admin.music-categories.update',
+        'destroy' => 'admin.music-categories.destroy'
+    ]);
+    Route::post('music-categories/{musicCategory}/toggle', [App\Http\Controllers\Admin\MusicCategoryController::class, 'toggle'])->name('admin.music-categories.toggle');
+
+    // Rotas para configuração de categorias musicais por projeto
+    Route::get('projects/{project}/music-categories', [App\Http\Controllers\Admin\ProjectMusicCategoryController::class, 'index'])->name('admin.project-music-categories.index');
+    Route::post('projects/{project}/music-categories', [App\Http\Controllers\Admin\ProjectMusicCategoryController::class, 'store'])->name('admin.project-music-categories.store');
+    Route::post('projects/{project}/music-categories/toggle', [App\Http\Controllers\Admin\ProjectMusicCategoryController::class, 'toggle'])->name('admin.project-music-categories.toggle');
+    Route::post('projects/{project}/music-categories/order', [App\Http\Controllers\Admin\ProjectMusicCategoryController::class, 'updateOrder'])->name('admin.project-music-categories.order');
+    Route::get('projects/{project}/music-categories/api', [App\Http\Controllers\Admin\ProjectMusicCategoryController::class, 'api'])->name('admin.project-music-categories.api');
+
+    // Rotas para gerenciar músicas globalmente
+    Route::get('music', [App\Http\Controllers\Admin\ProjectMusicController::class, 'globalIndex'])->name('admin.music.global.index');
+    Route::get('music/create', [App\Http\Controllers\Admin\ProjectMusicController::class, 'globalCreate'])->name('admin.music.global.create');
+    Route::post('music', [App\Http\Controllers\Admin\ProjectMusicController::class, 'globalStore'])->name('admin.music.global.store');
+    Route::get('music/{music}/edit', [App\Http\Controllers\Admin\ProjectMusicController::class, 'globalEdit'])->name('admin.music.global.edit');
+    Route::put('music/{music}', [App\Http\Controllers\Admin\ProjectMusicController::class, 'globalUpdate'])->name('admin.music.global.update');
+    Route::post('music/{music}/approve', [App\Http\Controllers\Admin\ProjectMusicController::class, 'approveTrack'])->name('admin.music.global.approve');
+
+    // Rotas para músicas do projeto
+    Route::resource('projects.music', App\Http\Controllers\ProjectMusicController::class)->names([
+        'index' => 'admin.project-music.index',
+        'create' => 'admin.project-music.create',
+        'store' => 'admin.project-music.store',
+        'edit' => 'admin.project-music.edit',
+        'update' => 'admin.project-music.update',
+        'destroy' => 'admin.project-music.destroy'
+    ]);
+    Route::post('projects/{project}/music/{track}/toggle-status', [App\Http\Controllers\ProjectMusicController::class, 'toggleStatus'])->name('admin.project-music.toggle-status');
+    Route::post('projects/{project}/music/{track}/toggle-featured', [App\Http\Controllers\ProjectMusicController::class, 'toggleFeatured'])->name('admin.project-music.toggle-featured');
+
+    // Rotas para gerenciamento de músicas do projeto (Admin)
+    Route::get('projects/{project}/music', [App\Http\Controllers\Admin\ProjectMusicController::class, 'index'])->name('admin.projects.music.index');
+    Route::get('projects/{project}/music/{music}', [App\Http\Controllers\Admin\ProjectMusicController::class, 'show'])->name('admin.projects.music.show');
+    Route::post('projects/{project}/music', [App\Http\Controllers\Admin\ProjectMusicController::class, 'store'])->name('admin.projects.music.store');
+    Route::put('projects/{project}/music/{music}', [App\Http\Controllers\Admin\ProjectMusicController::class, 'update'])->name('admin.projects.music.update');
+    Route::delete('projects/{project}/music/{music}', [App\Http\Controllers\Admin\ProjectMusicController::class, 'destroy'])->name('admin.projects.music.destroy');
+    Route::get('projects/{project}/music/landing-selection', [App\Http\Controllers\Admin\ProjectMusicController::class, 'getForLandingSelection'])->name('admin.projects.music.landing-selection');
+    Route::post('projects/{project}/music/landing-selection', [App\Http\Controllers\Admin\ProjectMusicController::class, 'updateLandingSelection'])->name('admin.projects.music.landing-selection.update');
+});
+
+// API pública para ícones personalizados (sem autenticação necessária)
+Route::get('admin/custom-icons-api', [App\Http\Controllers\Admin\CustomIconController::class, 'api'])->name('admin.custom-icons.api');
+
+// API pública para categorias musicais de projetos
+Route::get('api/projects/{project}/music-categories', [App\Http\Controllers\Admin\MusicCategoryController::class, 'apiForProject'])->name('api.projects.music-categories');
+Route::get('api/projects/{project}/music-categories/{mainGenre}/subgenres', [App\Http\Controllers\Admin\MusicCategoryController::class, 'getSubgenres'])->name('api.projects.music-categories.subgenres');
+
+// ✅ SISTEMA DE NOTAS PÚBLICAS (DontPad-like)
+// Rota catch-all para URLs hierárquicas de notas
+Route::get('/c/{path?}', [App\Http\Controllers\NoteController::class, 'show'])
+    ->where('path', '.*')
+    ->name('notes.show');
+
+// API para salvar notas (sem CSRF para facilitar uso)
+Route::post('/api/notes/save', [App\Http\Controllers\NoteController::class, 'save'])
+    ->name('notes.save')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+// API para carregar notas
+Route::get('/api/notes/load', [App\Http\Controllers\NoteController::class, 'load'])
+    ->name('notes.load');
+
+// API para buscar notas
+Route::get('/api/notes/search', [App\Http\Controllers\NoteController::class, 'search'])
+    ->name('notes.search');
+
+// Server-Sent Events para atualizações em tempo real (temporariamente desabilitado)
+// Route::get('/api/notes/stream', [App\Http\Controllers\NoteController::class, 'stream'])
+//     ->name('notes.stream');
+
+// ✅ SISTEMA DE WISHLIST (Hits de Desejo)
+Route::middleware(['auth'])->prefix('api/wishlist')->group(function () {
+    Route::get('/', [App\Http\Controllers\WishlistController::class, 'index'])->name('wishlist.index');
+    Route::post('/', [App\Http\Controllers\WishlistController::class, 'store'])->name('wishlist.store');
+    Route::post('/toggle', [App\Http\Controllers\WishlistController::class, 'toggleItem'])->name('wishlist.toggle');
+    Route::post('/sync', [App\Http\Controllers\WishlistController::class, 'sync'])->name('wishlist.sync');
+    Route::put('/{wishlist}', [App\Http\Controllers\WishlistController::class, 'update'])->name('wishlist.update');
+    Route::delete('/{wishlist}', [App\Http\Controllers\WishlistController::class, 'destroy'])->name('wishlist.destroy');
+});
+
+Route::middleware(['auth'])->prefix('api/audition')->group(function () {
+    Route::get('/', [App\Http\Controllers\AuditionController::class, 'index'])->name('audition.index');
+    Route::post('/', [App\Http\Controllers\AuditionController::class, 'store'])->name('audition.store');
+    Route::post('/add', [App\Http\Controllers\AuditionController::class, 'addItem'])->name('audition.add');
+    Route::post('/remove', [App\Http\Controllers\AuditionController::class, 'removeItem'])->name('audition.remove');
+    Route::post('/checkout', [App\Http\Controllers\AuditionController::class, 'checkout'])->name('audition.checkout');
+    Route::post('/convert-wishlist', [App\Http\Controllers\AuditionController::class, 'convertWishlist'])->name('audition.convert-wishlist');
+    Route::put('/{audition}', [App\Http\Controllers\AuditionController::class, 'update'])->name('audition.update');
+    Route::delete('/{audition}', [App\Http\Controllers\AuditionController::class, 'destroy'])->name('audition.destroy');
+});
+
+
+// Rotas administrativas para notas (apenas admin)
+Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function () {
+    Route::get('/notes', [App\Http\Controllers\NoteController::class, 'index'])->name('admin.notes.index');
+    Route::delete('/notes', [App\Http\Controllers\NoteController::class, 'destroy'])->name('admin.notes.destroy');
+
+    // Rota para buscar usuários compositores e letristas
+    Route::get('/users/composers', function () {
+        $composers = \App\Models\User::whereHas('roles', function ($query) {
+            $query->whereIn('name', ['compositor', 'letrista']);
+        })->select('id', 'name', 'email', 'profile_photo')->orderBy('name')->get();
+
+        return response()->json($composers->map(function ($user) {
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'photo' => $user->profile_photo ? asset('storage/' . $user->profile_photo) : asset('images/default-avatar.png'),
+                'text' => $user->name . ' (' . $user->id . ')'
+            ];
+        }));
+    })->name('users.composers');
+});
+
+// ✅ SISTEMA DE RIFAS
+// Rotas para Termos e Política de Privacidade (devem vir antes das rotas dinâmicas)
+Route::get('/rifas/termos-uso', function () {
+    return view('termos-uso');
+})->name('rifas.termos-uso');
+
+Route::get('/rifas/politica-privacidade', function () {
+    return view('politica-privacidade');
+})->name('rifas.politica-privacidade');
+
+// Rotas públicas para rifas
+Route::group(['prefix' => 'rifas', 'middleware' => 'no-cache'], function () {
+    // Página principal da rifa
+    Route::get('/{slug}', [App\Http\Controllers\RifaController::class, 'show'])->name('rifas.show');
+
+    // Rota especial para bypass completo de cache
+    Route::get('/{slug}/fresh', function ($slug) {
+        return redirect()->route('rifas.show', ['slug' => $slug])->withHeaders([
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0, private',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+            'X-Cache-Buster' => uniqid()
+        ]);
+    })->name('rifas.show.fresh');
+
+    // Login específico da rifa
+    Route::get('/{slug}/login', [App\Http\Controllers\RifaController::class, 'login'])->name('rifas.login');
+    Route::post('/{slug}/login', [App\Http\Controllers\RifaController::class, 'processLogin'])->name('rifas.process-login')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::get('/{slug}/verificar-login', [App\Http\Controllers\RifaController::class, 'verificarLogin'])->name('rifas.verificar-login');
+
+    // Recuperação de senha
+    Route::post('/{slug}/recuperar-senha', [App\Http\Controllers\RifaController::class, 'enviarRecuperacaoSenha'])->name('rifas.recuperar-senha');
+    Route::get('/{slug}/reset-senha', [App\Http\Controllers\RifaController::class, 'mostrarResetSenha'])->name('rifas.reset-senha');
+    Route::post('/{slug}/reset-senha', [App\Http\Controllers\RifaController::class, 'processarResetSenha'])->name('rifas.processar-reset-senha');
+
+    // Cadastro de participante
+    Route::post('/{slug}/cadastrar', [App\Http\Controllers\RifaController::class, 'processarCadastro'])->name('rifas.cadastrar');
+
+    // Persistência de números selecionados
+    Route::post('/{slug}/salvar-numeros', [App\Http\Controllers\RifaController::class, 'salvarNumerosSelecionados'])->name('rifas.salvar-numeros')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::get('/{slug}/carregar-numeros', [App\Http\Controllers\RifaController::class, 'carregarNumerosSelecionados'])->name('rifas.carregar-numeros');
+    Route::delete('/{slug}/limpar-numeros', [App\Http\Controllers\RifaController::class, 'limparNumerosSelecionados'])->name('rifas.limpar-numeros')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::post('/{slug}/liberar-numeros', [App\Http\Controllers\RifaController::class, 'liberarNumeros'])->name('rifas.liberar-numeros')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+    // Persistência de endereço de entrega
+    Route::post('/{slug}/salvar-endereco', [App\Http\Controllers\RifaController::class, 'salvarEndereco'])->name('rifas.salvar-endereco')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::get('/{slug}/carregar-endereco', [App\Http\Controllers\RifaController::class, 'carregarEndereco'])->name('rifas.carregar-endereco');
+    Route::delete('/{slug}/limpar-endereco', [App\Http\Controllers\RifaController::class, 'limparEndereco'])->name('rifas.limpar-endereco');
+
+    // Presentear número
+    Route::post('/{slug}/presentear-numero', [App\Http\Controllers\RifaController::class, 'presentearNumero'])->name('rifas.presentear-numero');
+    Route::get('/{slug}/buscar-presenteados', [App\Http\Controllers\RifaController::class, 'buscarPresenteados'])->name('rifas.buscar-presenteados');
+
+    // Atualizar CPF do participante
+    Route::post('/{slug}/atualizar-cpf', [App\Http\Controllers\RifaController::class, 'atualizarCPF'])->name('rifas.atualizar-cpf');
+
+    // Processamento de pagamento PIX
+    Route::post('/{slug}/processar-pagamento-pix', [App\Http\Controllers\RifaController::class, 'processarPagamentoPix'])->name('rifas.processar-pagamento-pix')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::get('/{slug}/verificar-pagamento/{orderId}', [App\Http\Controllers\RifaController::class, 'verificarPagamento'])->name('rifas.verificar-pagamento');
+
+    // Webhook para pagamentos de rifa
+    Route::post('/webhooks/rifa-payments', [App\Http\Controllers\RifaPaymentWebhookController::class, 'handle'])->name('rifa-payments.webhook');
+
+    // Upload de foto do participante
+    Route::post('/{slug}/upload-foto', [App\Http\Controllers\RifaController::class, 'uploadFoto'])->name('rifas.upload-foto')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+    // Dashboard do participante
+    Route::get('/{slug}/participante', [App\Http\Controllers\RifaController::class, 'participanteDashboard'])->name('rifas.participante.dashboard');
+
+    // Compra de números
+    Route::post('/{slug}/comprar', [App\Http\Controllers\RifaController::class, 'comprarNumeros'])->name('rifas.comprar')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+    // Pagamento
+    Route::get('/{slug}/pagamento/{compra}', [App\Http\Controllers\RifaController::class, 'pagamento'])->name('rifas.pagamento');
+
+    // Resultado da rifa
+    Route::get('/{slug}/resultado', [App\Http\Controllers\RifaController::class, 'resultado'])->name('rifas.resultado');
+
+    // Verificação do resultado
+    Route::get('/{slug}/verificar/{hash}', [App\Http\Controllers\RifaController::class, 'verificar'])->name('rifas.verificar');
+
+    // Logout da rifa
+    Route::post('/{slug}/logout', [App\Http\Controllers\RifaController::class, 'logout'])->name('rifas.logout')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+    // APIs para AJAX
+    Route::get('/{slug}/numeros-disponiveis', [App\Http\Controllers\RifaController::class, 'numerosDisponiveis'])->name('rifas.numeros-disponiveis');
+    Route::post('/{slug}/verificar-numeros', [App\Http\Controllers\RifaController::class, 'verificarNumeros'])->name('rifas.verificar-numeros');
+});
+
+// Rota principal do admin - removida (já existe na linha 692 como login)
+// Route::get('/admin', function () {
+Route::get('/dev/simular-ultimo-pix-creditos', function () {
+    try {
+        $pagamento = \App\Models\CreditPayment::where('status', 'PENDING')
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->first();
+
+        if (!$pagamento) {
+            return response()->json(['success' => false, 'message' => 'Nenhum pagamento pendente encontrado para este usuário.'], 404);
+        }
+
+        // Simular o que o webhook faria
+        \Illuminate\Support\Facades\DB::transaction(function () use ($pagamento) {
+            $pagamento->update([
+                'status' => 'PAID',
+                'paid_at' => now(),
+            ]);
+
+            $user = $pagamento->user;
+            $user->increment('credits', $pagamento->credits);
+            $user->update(['credits_updated_at' => now()]);
+
+            \Illuminate\Support\Facades\Log::info("CréditosCreditados via SIMULAÇÃO para usuário {$user->id}", ['credits' => $pagamento->credits]);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Pagamento de créditos simulado com sucesso!', 'order_id' => $pagamento->order_id]);
+    } catch (\Exception $e) {
+        return response()->json(['success' => false, 'message' => 'Erro ao simular pagamento: ' . $e->getMessage()], 500);
+    }
+})->middleware(['web', 'auth']);
+// })->middleware(['auth', 'admin'])->name('admin');
+
+// Rotas administrativas para rifas
+Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function () {
+    // Baixa manual de pagamentos - DEVE VIR ANTES DO RESOURCE
+    Route::get('rifas/baixa-manual', [App\Http\Controllers\Admin\RifaController::class, 'baixaManual'])->name('admin.rifas.baixa-manual');
+    Route::post('rifas/pagamentos/{payment}/baixa-manual', [App\Http\Controllers\Admin\RifaController::class, 'processarBaixaManual'])->name('admin.rifas.pagamentos.baixa-manual');
+    Route::post('rifas/pagamentos/baixa-manual-lote', [App\Http\Controllers\Admin\RifaController::class, 'processarBaixaManualLote'])->name('admin.rifas.pagamentos.baixa-manual-lote');
+
+    // Reserva de números via administração
+    Route::get('rifas/{rifa}/reservar-numeros', [App\Http\Controllers\Admin\RifaController::class, 'reservarNumeros'])->name('admin.rifas.reservar-numeros');
+    Route::post('rifas/{rifa}/buscar-participante', [App\Http\Controllers\Admin\RifaController::class, 'buscarParticipantePorTelefone'])->name('admin.rifas.buscar-participante');
+    Route::post('rifas/{rifa}/criar-participante-reservar', [App\Http\Controllers\Admin\RifaController::class, 'criarParticipanteEReservar'])->name('admin.rifas.criar-participante-reservar');
+    Route::post('rifas/{rifa}/reservar-numeros-participante', [App\Http\Controllers\Admin\RifaController::class, 'reservarNumerosParticipante'])->name('admin.rifas.reservar-numeros-participante');
+
+    // Enviar e-mail de rifa fechada
+    Route::post('rifas/{rifa}/enviar-email-fechada', [App\Http\Controllers\Admin\RifaController::class, 'enviarEmailRifaFechada'])->name('admin.rifas.enviar-email-fechada');
+
+    // Enviar e-mail informando o ganhador
+    Route::post('rifas/{rifa}/enviar-email-ganhador', [App\Http\Controllers\Admin\RifaController::class, 'enviarEmailGanhador'])->name('admin.rifas.enviar-email-ganhador');
+    Route::post('rifas/{rifa}/enviar-email-ganhador-teste', [App\Http\Controllers\Admin\RifaController::class, 'enviarEmailGanhadorTeste'])->name('admin.rifas.enviar-email-ganhador-teste');
+
+    Route::resource('rifas', App\Http\Controllers\Admin\RifaController::class)->names([
+        'index' => 'admin.rifas.index',
+        'create' => 'admin.rifas.create',
+        'store' => 'admin.rifas.store',
+        'show' => 'admin.rifas.show',
+        'edit' => 'admin.rifas.edit',
+        'update' => 'admin.rifas.update',
+        'destroy' => 'admin.rifas.destroy'
+    ]);
+
+    // Ações específicas das rifas
+    Route::post('rifas/{rifa}/alterar-status', [App\Http\Controllers\Admin\RifaController::class, 'alterarStatus'])->name('admin.rifas.alterar-status');
+    Route::post('rifas/{rifa}/realizar-sorteio', [App\Http\Controllers\Admin\RifaController::class, 'realizarSorteio'])->name('admin.rifas.realizar-sorteio');
+    Route::post('rifas/{rifa}/inserir-resultado-manual', [App\Http\Controllers\Admin\RifaController::class, 'inserirResultadoManual'])->name('admin.rifas.inserir-resultado-manual');
+    Route::post('rifas/{rifa}/registrar-numero-sorteado', [App\Http\Controllers\Admin\RifaController::class, 'registrarNumeroSorteado'])->name('admin.rifas.registrar-numero-sorteado');
+
+    // Rota de teste - DISPONÍVEL APENAS EM AMBIENTE LOCAL
+    if (app()->environment('local')) {
+        Route::post('rifas/{rifa}/comprar-todos-numeros', [App\Http\Controllers\Admin\RifaController::class, 'comprarTodosNumeros'])->name('admin.rifas.comprar-todos-numeros');
+    }
+    Route::get('rifas/{rifa}/participantes', [App\Http\Controllers\Admin\RifaController::class, 'participantes'])->name('admin.rifas.participantes');
+    Route::get('rifas/{rifa}/compras', [App\Http\Controllers\Admin\RifaController::class, 'compras'])->name('admin.rifas.compras');
+    // Cancelar pagamento (somente plataforma)
+    Route::post('rifas/{rifa}/pagamentos/{payment}/cancelar', [App\Http\Controllers\Admin\RifaController::class, 'cancelarPagamento'])->name('admin.rifas.pagamentos.cancelar');
+    Route::get('rifas/{rifa}/pagamentos/{payment}/consultar-api', [App\Http\Controllers\Admin\RifaController::class, 'consultarApiPagamento'])->name('admin.rifas.pagamentos.consultar-api');
+    Route::post('rifas/{rifa}/pagamentos/{payment}/validar', [App\Http\Controllers\Admin\RifaController::class, 'validarPagamento'])->name('admin.rifas.pagamentos.validar');
+    Route::post('rifas/{rifa}/liberar-numeros-expirados', [App\Http\Controllers\Admin\RifaController::class, 'liberarNumerosExpirados'])->name('admin.rifas.liberar-numeros-expirados');
+    Route::get('rifas/{rifa}/exportar', [App\Http\Controllers\Admin\RifaController::class, 'exportar'])->name('admin.rifas.exportar');
+
+    // Rota para remoção de galerias
+    Route::delete('rifas/galerias/{galeria}', [App\Http\Controllers\Admin\RifaController::class, 'removerGaleria'])->name('admin.rifas.remover-galeria');
+
+    // Rota de teste para debug
+    Route::post('rifas/test-removal', function (\Illuminate\Http\Request $request) {
+        \Log::info('=== TESTE DE REMOÇÃO ===');
+        \Log::info('Dados recebidos:', $request->all());
+        \Log::info('remover_imagem_premio: ' . $request->remover_imagem_premio);
+        \Log::info('Tipo: ' . gettype($request->remover_imagem_premio));
+        \Log::info('Equals 1: ' . ($request->remover_imagem_premio == '1' ? 'true' : 'false'));
+
+        return response()->json([
+            'success' => true,
+            'data' => $request->all(),
+            'remover_premio' => $request->remover_imagem_premio,
+            'remover_cabecalho' => $request->remover_imagem_cabecalho,
+            'tipo_premio' => gettype($request->remover_imagem_premio),
+            'equals_1_premio' => $request->remover_imagem_premio == '1'
+        ]);
+    })->name('admin.rifas.test-removal');
+
+    // Rota de teste simples para debug
+    Route::post('rifas/test-debug', function (\Illuminate\Http\Request $request) {
+        \Log::info('=== TESTE DEBUG SIMPLES ===');
+        \Log::info('Dados recebidos:', $request->all());
+        return response()->json(['success' => true, 'data' => $request->all()]);
+    });
+});
+
+
+// Rota fallback para capturar todas as requisições não encontradas
+// Isso garante que a página 404 personalizada seja exibida
+Route::fallback(function () {
+    return response()->view('errors.404', [], 404);
+})->name('fallback');
+
+
+
+
+// ✅ ROTAS DE DEBUG PARA VALIDAÇÃO DE LAYOUT (Apenas em ambiente local/dev)
+Route::middleware(['web'])->prefix('dev/preview')->group(function () {
+    Route::get('/pdf-template', function () {
+        $user = \App\Models\User::find(26);
+        if ($user) {
+            auth()->login($user);
+        }
+
+        $doc = \App\Models\ConsentVersion::where('title', 'like', '%Política de Notificação de Violação Autoral%')->first();
+        
+        if (!$doc) {
+            return "Documento não encontrado.";
+        }
+
+        $html = view('legal.pdf-template', [
+            'title' => $doc->title,
+            'id' => $doc->id,
+            'content' => $doc->content_html
+        ])->render();
+
+        try {
+            return response(\Spatie\Browsershot\Browsershot::html($html)
+                ->setNodeBinary('/usr/local/bin/node')
+                ->format('A4')
+                ->showBackground()
+                ->margins(0, 0, 0, 0)
+                ->pdf())
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'inline; filename="preview.pdf"');
+        } catch (\Exception $e) {
+            return "Erro ao gerar PDF: " . $e->getMessage() . "<br><pre>" . $e->getTraceAsString() . "</pre>";
+        }
+    });
+
+    Route::get('/comprovante', function () {
+        $payment = (object) [
+            'reference_id' => 'PAY-ABC-123456',
+            'receipt_customer_name' => 'Manoel Carvalho da Silva',
+            'masked_cpf' => '***.456.789-**',
+            'consent_version' => '1.0.2',
+            'consent_at' => now(),
+            'order_id' => 'ORD-999'
+        ];
+
+        $obras = [
+            ['titulo' => 'Música de Exemplo 1', 'compositor' => 'Compositor Alpha'],
+            ['titulo' => 'Sucesso do Verão', 'compositor' => 'Beta & Gamma'],
+            ['titulo' => 'Melodia do Coração', 'compositor' => 'Delta Philarmonic'],
+        ];
+
+        // Usando o próprio LicensingReceiptController para gerar o SVG se possível, ou um placeholder
+        $qrCodeSvg = \SimpleSoftwareIO\QrCode\Facades\QrCode::size(130)->generate('https://validar.compositor.top/verify/TEST-TOKEN');
+
+        return view('contratos.comprovante', [
+            'payment' => $payment,
+            'dataOperacao' => date('d/m/Y H:i'),
+            'obras' => $obras,
+            'qrCodeSvg' => $qrCodeSvg,
+            'urlVerificacao' => 'https://validar.compositor.top/verify/TEST-TOKEN',
+            'hash' => hash('sha256', 'TEST-TOKEN-HASH-EXAMPLE')
+        ]);
+    });
+
+    Route::get('/contrato-demo', function () {
+        $dadosContrato = [
+            'cedente' => [
+                'nome' => 'Gustavo Lima Dias',
+                'artistico' => 'Gu Lima',
+                'cpf' => '19384856029',
+                'rg' => '0987654321',
+                'org_expeditor' => 'SSP',
+                'data_nascimento' => '1990-01-01',
+                'telefone' => '41611125',
+                'whatsapp' => '41611125',
+                'email' => 'artista3@compositor.top',
+                'endereco' => 'Rua José Alves, 40, Nova Brasília de Itapuã',
+                'cidade' => 'Salvador',
+                'estado' => 'BA',
+                'cep' => '41611-125'
+            ],
+            'artista' => [
+                'nome' => 'Dr. Daniela Lorena D\'ávila Sobrinho',
+                'cpf' => '08537981338',
+                'rg' => '1234567890',
+                'org_expeditor' => 'SSP',
+                'data_nascimento' => '1970-05-17',
+                'telefone' => '46951679588',
+                'email' => 'gomes.regina@example.org',
+                'endereco' => 'Rua Mateus Caldeira, 89 - Centro',
+                'cidade' => 'Mayara d\'Oeste',
+                'estado' => 'SP',
+                'cep' => '01001000'
+            ],
+            'obra' => [
+                'titulo' => 'Teste Amanhecendo',
+                'external_releases_count' => 0,
+                'tipoLiberacao' => 'Exclusiva com ônus',
+                'valorOnus' => '500,00',
+                'valor' => '500,00'
+            ],
+            'compositores' => [
+                ['nome' => 'Manoel Benedito de Carvalho Neto', 'percentual' => '0.00']
+            ],
+            'clausulas' => [],
+            'isDemoVersion' => true,
+            'dataAtual' => \Carbon\Carbon::now()->format('d/m/Y'),
+            'dataExtenso' => 'Salvador/BA, ' . \Carbon\Carbon::now()->translatedFormat('d \d\e F \d\e Y'),
+            'artistaEResponsavel' => true,
+            'favorecido' => null,
+            'liberacao' => [
+                'tipo' => 'Exclusiva com ônus',
+                'valor_onus' => '500,00',
+                'vigencia' => '12',
+                'formato_disponibilidade' => 'Digital',
+                'data_liberacao' => ''
+            ],
+            'responsavel' => [
+                'nome' => 'Dr. Daniela Lorena D\'ávila Sobrinho',
+                'cpf' => '08537981338',
+                'rg' => '1234567890',
+                'org_expeditor' => 'SSP',
+                'data_nascimento' => '1970-05-17',
+                'telefone' => '46951679588',
+                'email' => 'gomes.regina@example.org',
+                'endereco' => 'Rua Mateus Caldeira, 89 - Centro',
+                'cidade' => 'Mayara d\'Oeste',
+                'estado' => 'SP',
+                'cep' => '01001000'
+            ]
+        ];
+
+        return view('contratos.liberacao_demo', $dadosContrato);
+    });
+});
+
+Route::get('/debug/contrato-mpdf', [\App\Http\Controllers\ContratoController::class, 'previewMpdf']);

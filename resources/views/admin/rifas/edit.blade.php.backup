@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Editar Rifa - Administração</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ asset('css/clover-background.css') }}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11?v={{ time() }}"></script>
+    <style>
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+        }
+        .form-card {
+            background: white;
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .form-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 30px;
+            font-weight: bold;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+            border: none;
+            padding: 10px 25px;
+            font-weight: bold;
+            border-radius: 20px;
+        }
+        .alert {
+            border-radius: 10px;
+            border: none;
+        }
+        .info-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid #007bff;
+        }
+        .current-image {
+            max-width: 200px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="admin-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="display-5 mb-2">
+                        <i class="fas fa-edit me-3"></i>Editar Rifa: {{ $rifa->titulo }}
+                    </h1>
+                    <p class="lead mb-0">Modifique as configurações da rifa</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="{{ route('rifas.index') }}" class="btn btn-light btn-lg">
+                        <i class="fas fa-arrow-left me-2"></i>Voltar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <strong>Erro:</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('rifas.update', $rifa->id) }}" enctype="multipart/form-data" id="rifa-form">
+            @csrf
+            @method('PUT')
+            
+            <!-- Mensagem Importante -->
+            <div class="alert alert-warning mb-4">
+                <i class="fas fa-info-circle me-2"></i>
+                <strong>Importante:</strong> As alterações serão aplicadas imediatamente. 
+                Certifique-se de que todas as informações estão corretas antes de salvar.
+            </div>
+            
+            <!-- Campos hidden para controle de remoção -->
+            <input type="hidden" id="remover_imagem_premio" name="remover_imagem_premio" value="0">
+            <input type="hidden" id="remover_imagem_cabecalho" name="remover_imagem_cabecalho" value="0">
+            
+            <div class="form-card">
+                <h4 class="mb-4">
+                    <i class="fas fa-info-circle me-2"></i>Informações Básicas
+                </h4>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="slug" class="form-label">Slug da Rifa *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="slug" 
+                                   name="slug" 
+                                   value="{{ old('slug', $rifa->slug) }}"
+                                   placeholder="ex: ajudandobelinha"
+                                   required>
+                            <div class="form-text">URL da rifa: /rifas/<strong id="slug-preview">{{ $rifa->slug }}</strong></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="titulo" class="form-label">Título da Rifa *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="titulo" 
+                                   name="titulo" 
+                                   value="{{ old('titulo', $rifa->titulo) }}"
+                                   placeholder="Rifa Solidária - Ajudando Belinha"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="descricao" class="form-label">Descrição</label>
+                    <textarea class="form-control" 
+                              id="descricao" 
+                              name="descricao" 
+                              rows="3"
+                              placeholder="Descreva o propósito da rifa...">{{ old('descricao', $rifa->descricao) }}</textarea>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="premio" class="form-label">Prêmio *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="premio" 
+                                   name="premio" 
+                                   value="{{ old('premio', $rifa->premio) }}"
+                                   placeholder="iPhone 15 Pro Max 256GB"
+                                   required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="valor_numero" class="form-label">Valor por Número (R$) *</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="valor_numero" 
+                                   name="valor_numero" 
+                                   value="{{ old('valor_numero', $rifa->valor_numero) }}"
+                                   step="0.01"
+                                   min="0.01"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="total_numeros" class="form-label">Total de Números *</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="total_numeros" 
+                                   name="total_numeros" 
+                                   value="{{ old('total_numeros', $rifa->total_numeros) }}"
+                                   min="1"
+                                   max="10000"
+                                   required>
+                            <div class="form-text">Ex: 1000 números (000 a 999)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="imagem_premio" class="form-label">Imagem do Prêmio</label>
+                            <input type="file" 
+                                   class="form-control" 
+                                   id="imagem_premio" 
+                                   name="imagem_premio"
+                                   accept="image/*">
+                            @if($rifa->imagem_premio)
+                                <div class="mt-2">
+                                    <img src="{{ asset('storage/' . $rifa->imagem_premio) }}" alt="Imagem atual do prêmio" class="current-image">
+                                    <div class="form-text">Imagem atual do prêmio</div>
+                                    <div class="mt-2">
+                                        <button type="button" class="btn btn-danger btn-sm" onclick="removerImagem('premio')">
+                                            <i class="fas fa-trash me-1"></i>Remover Imagem do Prêmio
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
+                            <div class="form-text">JPG, PNG, GIF (máx. 2MB)</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="imagem_cabecalho" class="form-label">Imagem de Cabeçalho (Background)</label>
+                            <input type="file" 
+                                   class="form-control" 
+                                   id="imagem_cabecalho" 
+                                   name="imagem_cabecalho"
+                                   accept="image/*">
+                            @if($rifa->imagem_cabecalho)
+                                <div class="mt-2">
+                                    <img src="{{ asset('storage/' . $rifa->imagem_cabecalho) }}" alt="Imagem atual do cabeçalho" class="current-image">
+                                    <div class="form-text">Imagem atual do cabeçalho</div>
+                                    <div class="mt-2">
+                                        <button type="button" class="btn btn-danger btn-sm" onclick="removerImagem('cabecalho')">
+                                            <i class="fas fa-trash me-1"></i>Remover Imagem de Cabeçalho
+                                        </button>
+                                    </div>
+                                </div>
+                            @else
+                                <div class="mt-2">
+                                    <img src="{{ asset('images/back-default-cabecalho-rifa.jpg') }}" alt="Background padrão" style="width: 150px; height: 150px; object-fit: cover; border-radius: 10px;">
+                                    <div class="form-text">Background padrão atual (images/back-default-cabecalho-rifa.jpg)</div>
+                                </div>
+                            @endif
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Imagem que aparecerá como background no cabeçalho da rifa. Se não for definida, será usada a imagem padrão: <strong>images/back-default-cabecalho-rifa.jpg</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles SBT Background -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" 
+                                       type="checkbox" 
+                                       id="sbt_background_enabled" 
+                                       name="sbt_background_enabled" 
+                                       value="1"
+                                       {{ old('sbt_background_enabled', $rifa->sbt_background_enabled) ? 'checked' : '' }}>
+                                <label class="form-check-label" for="sbt_background_enabled">
+                                    <strong>Ativar Background SBT</strong>
+                                </label>
+                            </div>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Quando ativado, aplica o background SVG SBT (images/backrifa.svg) na página da rifa
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" id="sbt-controls">
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="sbt_background_color" class="form-label">Cor de Fundo da Página</label>
+                            <input type="color" 
+                                   class="form-control form-control-color" 
+                                   id="sbt_background_color" 
+                                   name="sbt_background_color" 
+                                   value="{{ old('sbt_background_color', $rifa->sbt_background_color ?? '#f8f9fa') }}"
+                                   title="Escolha a cor de fundo">
+                            <div class="form-text">
+                                <i class="fas fa-palette me-1"></i>
+                                Cor de fundo que será aplicada na página da rifa
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="sbt_svg_color" class="form-label">Cor do SVG SBT</label>
+                            <input type="color" 
+                                   class="form-control form-control-color" 
+                                   id="sbt_svg_color" 
+                                   name="sbt_svg_color" 
+                                   value="{{ old('sbt_svg_color', $rifa->sbt_svg_color ?? '#6c757d') }}"
+                                   title="Escolha a cor do SVG">
+                            <div class="form-text">
+                                <i class="fas fa-paint-brush me-1"></i>
+                                Cor que será aplicada ao SVG SBT
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="sbt_background_size" class="form-label">Tamanho do Background</label>
+                            <input type="range" 
+                                   class="form-range" 
+                                   id="sbt_background_size" 
+                                   name="sbt_background_size" 
+                                   min="200" 
+                                   max="1000" 
+                                   value="{{ old('sbt_background_size', $rifa->sbt_background_size ?? '600') }}"
+                                   oninput="updateSizeDisplay(this.value)">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">200px</small>
+                                <small class="text-muted" id="size-display">{{ old('sbt_background_size', $rifa->sbt_background_size ?? '600') }}px</small>
+                                <small class="text-muted">1000px</small>
+                            </div>
+                            <div class="form-text">
+                                <i class="fas fa-expand-arrows-alt me-1"></i>
+                                Controla o tamanho do background SBT (200px - 1000px)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="mb-3">
+                            <label for="sbt_background_custom_css" class="form-label">CSS Personalizado</label>
+                            <textarea class="form-control" 
+                                      id="sbt_background_custom_css" 
+                                      name="sbt_background_custom_css" 
+                                      rows="3"
+                                      placeholder="/* CSS personalizado para o background SBT */
+opacity: 0.1;">{{ old('sbt_background_custom_css', $rifa->sbt_background_custom_css) }}</textarea>
+                            <div class="form-text">
+                                <i class="fas fa-code me-1"></i>
+                                CSS adicional para personalizar o background SBT
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-card">
+                <h4 class="mb-4">
+                    <i class="fas fa-calendar me-2"></i>Datas e Períodos
+                </h4>
+                
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="data_inicio" class="form-label">Data de Início *</label>
+                            <input type="datetime-local" 
+                                   class="form-control" 
+                                   id="data_inicio" 
+                                   name="data_inicio" 
+                                   value="{{ old('data_inicio', $rifa->data_inicio ? $rifa->data_inicio->format('Y-m-d\TH:i') : '') }}"
+                                   required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="data_fim" class="form-label">Data de Fim *</label>
+                            <input type="datetime-local" 
+                                   class="form-control" 
+                                   id="data_fim" 
+                                   name="data_fim" 
+                                   value="{{ old('data_fim', $rifa->data_fim ? $rifa->data_fim->format('Y-m-d\TH:i') : '') }}"
+                                   required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="data_sorteio" class="form-label">Data do Sorteio *</label>
+                            <input type="datetime-local" 
+                                   class="form-control" 
+                                   id="data_sorteio" 
+                                   name="data_sorteio" 
+                                   value="{{ old('data_sorteio', $rifa->data_sorteio ? $rifa->data_sorteio->format('Y-m-d\TH:i') : '') }}"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="concurso_loteria" class="form-label">Concurso da Loteria Federal</label>
+                    <input type="text" 
+                           class="form-control" 
+                           id="concurso_loteria" 
+                           name="concurso_loteria" 
+                           value="{{ old('concurso_loteria', $rifa->concurso_loteria) }}"
+                           placeholder="Deixe vazio para usar o último concurso">
+                    <div class="form-text">Especifique o concurso ou deixe vazio para usar o último</div>
+                </div>
+            </div>
+
+            <div class="form-card">
+                <h4 class="mb-4">
+                    <i class="fas fa-images me-2"></i>Galeria do Produto
+                </h4>
+                
+                <div class="mb-3">
+                    <label for="galeria_produto" class="form-label">Adicionar Imagens/Vídeos do Produto</label>
+                    <input type="file" 
+                           class="form-control" 
+                           id="galeria_produto" 
+                           name="galeria_produto[]"
+                           accept="image/*,video/*"
+                           multiple>
+                    <div class="form-text">Selecione múltiplas imagens ou vídeos do produto (JPG, PNG, MP4, MOV)</div>
+                </div>
+
+                @if($rifa->galeriaProduto->count() > 0)
+                    <div class="row">
+                        @foreach($rifa->galeriaProduto as $item)
+                            <div class="col-md-3 mb-3">
+                                <div class="card">
+                                    @if($item->isImagem())
+                                        <img src="{{ $item->url }}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                                    @else
+                                        <video class="card-img-top" style="height: 150px; object-fit: cover;" controls>
+                                            <source src="{{ $item->url }}" type="video/{{ $item->extensao }}">
+                                        </video>
+                                    @endif
+                                    <div class="card-body p-2">
+                                        <small class="text-muted">{{ $item->titulo ?: 'Sem título' }}</small>
+                                        <div class="mt-1">
+                                            <button type="button" class="btn btn-danger btn-sm" onclick="removerGaleria({{ $item->id }})">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            <div class="form-card">
+                <h4 class="mb-4">
+                    <i class="fas fa-heart me-2"></i>Galeria do Problema (O que será solucionado)
+                </h4>
+                
+                <div class="mb-3">
+                    <label for="galeria_problema" class="form-label">Adicionar Imagens/Vídeos do Problema</label>
+                    <input type="file" 
+                           class="form-control" 
+                           id="galeria_problema" 
+                           name="galeria_problema[]"
+                           accept="image/*,video/*"
+                           multiple>
+                    <div class="form-text">Mostre o problema que será solucionado com o dinheiro arrecadado (JPG, PNG, MP4, MOV)</div>
+                </div>
+
+                @if($rifa->galeriaProblema->count() > 0)
+                    <div class="row">
+                        @foreach($rifa->galeriaProblema as $item)
+                            <div class="col-md-3 mb-3">
+                                <div class="card">
+                                    @if($item->isImagem())
+                                        <img src="{{ $item->url }}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                                    @else
+                                        <video class="card-img-top" style="height: 150px; object-fit: cover;" controls>
+                                            <source src="{{ $item->url }}" type="video/{{ $item->extensao }}">
+                                        </video>
+                                    @endif
+                                    <div class="card-body p-2">
+                                        <small class="text-muted">{{ $item->titulo ?: 'Sem título' }}</small>
+                                        <div class="mt-1">
+                                            <button type="button" class="btn btn-danger btn-sm" onclick="removerGaleria({{ $item->id }})">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+                
+                <div class="mb-3">
+                    <label for="regras" class="form-label">Regras e Condições</label>
+                    <textarea class="form-control" 
+                              id="regras" 
+                              name="regras" 
+                              rows="8"
+                              placeholder="1. Cada número custa R$ 10,00
+2. O sorteio será realizado através da Loteria Federal
+3. O ganhador será aquele que possuir o número sorteado
+4. O resultado será divulgado em nosso site e redes sociais
+5. O prêmio será entregue em até 30 dias após a confirmação do ganhador
+6. Em caso de dúvidas, entre em contato conosco">{{ old('regras', $rifa->regras) }}</textarea>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary" id="submit-rifa-btn">
+                    <i class="fas fa-save me-2"></i>Atualizar Rifa
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js?v={{ time() }}"></script>
+    <script src="{{ asset('js/rifa-edit.js') }}?v={{ time() }}"></script>
+        // Aguardar DOM estar carregado
+        document.addEventListener('DOMContentLoaded', function() {
+            // Aguardar um pouco mais para garantir que todos os elementos estejam carregados
+            setTimeout(function() {
+            // Função auxiliar para notificações usando SweetAlert2
+            function showNotification(type, message, title) {
+                const iconMap = {
+                    'success': 'success',
+                    'error': 'error',
+                    'warning': 'warning',
+                    'info': 'info'
+                };
+                
+                Swal.fire({
+                    title: title,
+                    text: message,
+                    icon: iconMap[type] || 'info',
+                    timer: type === 'success' ? 3000 : 5000,
+                    showConfirmButton: false,
+                    toast: true,
+                    position: 'top-end'
+                });
+            }
+            // Atualizar preview do slug
+            document.getElementById('slug').addEventListener('input', function() {
+                document.getElementById('slug-preview').textContent = this.value || '{{ $rifa->slug }}';
+            });
+
+            // Validação de datas
+            document.getElementById('data_inicio').addEventListener('change', function() {
+                const inicio = new Date(this.value);
+                const fim = new Date(document.getElementById('data_fim').value);
+                
+                if (fim <= inicio) {
+                    const newFim = new Date(inicio);
+                    newFim.setDate(newFim.getDate() + 1);
+                    document.getElementById('data_fim').value = newFim.toISOString().slice(0, 16);
+                }
+            });
+
+            document.getElementById('data_fim').addEventListener('change', function() {
+                const fim = new Date(this.value);
+                const sorteio = new Date(document.getElementById('data_sorteio').value);
+                
+                if (sorteio <= fim) {
+                    const newSorteio = new Date(fim);
+                    newSorteio.setDate(newSorteio.getDate() + 1);
+                    document.getElementById('data_sorteio').value = newSorteio.toISOString().slice(0, 16);
+                }
+            });
+
+            // Confirmação para remoção de imagens
+            window.removerImagem = function(tipo) {
+            const mensagem = tipo === 'premio' 
+                ? 'Tem certeza que deseja remover a imagem do prêmio? Esta ação não pode ser desfeita.'
+                : 'Tem certeza que deseja remover a imagem de cabeçalho? O background padrão images/back-default-cabecalho-rifa.jpg será usado.';
+            
+            Swal.fire({
+                title: 'Confirmar Remoção',
+                text: mensagem,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sim, remover!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Marcar campo hidden para remoção
+                    document.getElementById('remover_imagem_' + tipo).value = '1';
+                    
+                    // Debug: encontrar elementos
+                    console.log('Tentando remover imagem:', tipo);
+                    
+                    // Encontrar o botão clicado
+                    const botao = document.querySelector(`[onclick="removerImagem('${tipo}')"]`);
+                    console.log('Botão encontrado:', botao);
+                    
+                    // Encontrar o container pai
+                    const containerPai = botao.closest('.mt-2');
+                    console.log('Container pai encontrado:', containerPai);
+                    
+                    // Procurar a imagem com múltiplas estratégias
+                    let imagem = null;
+                    
+                    // Estratégia 1: classe current-image
+                    imagem = containerPai.querySelector('img.current-image');
+                    console.log('Imagem com classe current-image:', imagem);
+                    
+                    // Estratégia 2: qualquer img no container
+                    if (!imagem) {
+                        imagem = containerPai.querySelector('img');
+                        console.log('Imagem genérica encontrada:', imagem);
+                    }
+                    
+                    // Estratégia 3: procurar em todo o documento
+                    if (!imagem) {
+                        const todasImagens = document.querySelectorAll('img');
+                        console.log('Todas as imagens na página:', todasImagens.length);
+                        for (let img of todasImagens) {
+                            if (img.src.includes('storage/') && img.alt.includes(tipo === 'premio' ? 'prêmio' : 'cabeçalho')) {
+                                imagem = img;
+                                console.log('Imagem encontrada por src/alt:', imagem);
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Esconder a imagem se encontrada
+                    if (imagem) {
+                        imagem.style.display = 'none';
+                        imagem.style.visibility = 'hidden';
+                        imagem.style.opacity = '0';
+                        console.log('Imagem escondida com sucesso:', tipo);
+                    } else {
+                        console.error('Imagem não encontrada para:', tipo);
+                    }
+                    
+                    // Esconder o texto da imagem
+                    const textoImagem = containerPai.querySelector('.form-text');
+                    if (textoImagem) {
+                        textoImagem.style.display = 'none';
+                    }
+                    
+                    // Alterar texto do botão para indicar que foi removido
+                    botao.innerHTML = '<i class="fas fa-check me-1"></i>Imagem Removida';
+                    botao.classList.remove('btn-danger');
+                    botao.classList.add('btn-success');
+                    botao.disabled = true;
+                    
+                    // Mostrar mensagem de sucesso
+                    Swal.fire({
+                        title: 'Imagem Removida!',
+                        text: 'A imagem será removida ao salvar as alterações.',
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                }
+            });
+        };
+
+        // Remoção de galerias via AJAX
+        window.removerGaleria = function(galeriaId) {
+            Swal.fire({
+                title: 'Confirmar Remoção',
+                text: 'Tem certeza que deseja remover este item da galeria? Esta ação não pode ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sim, remover!',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Fazer requisição AJAX para remover
+                    fetch(`/admin/rifas/galerias/${galeriaId}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Content-Type': 'application/json',
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Remover elemento da interface
+                            const elemento = document.querySelector(`[onclick="removerGaleria(${galeriaId})"]`).closest('.col-md-3');
+                            elemento.remove();
+                            
+                            Swal.fire({
+                                title: 'Removido!',
+                                text: data.message,
+                                icon: 'success',
+                                timer: 2000,
+                                showConfirmButton: false
+                            });
+                        } else {
+                            Swal.fire({
+                                title: 'Erro!',
+                                text: data.message,
+                                icon: 'error'
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Erro:', error);
+                        Swal.fire({
+                            title: 'Erro!',
+                            text: 'Erro ao remover item da galeria.',
+                            icon: 'error'
+                        });
+                    });
+                }
+            });
+        };
+
+            // Interceptar submit do formulário para AJAX
+            const form = document.getElementById('rifa-form');
+            console.log('Formulário encontrado:', form);
+            
+            if (!form) {
+                console.error('Formulário rifa-form não encontrado');
+                return;
+            }
+            
+            // Interceptar submit do formulário
+            form.addEventListener('submit', function(e) {
+                console.log('Formulário sendo submetido - interceptando para AJAX');
+                e.preventDefault();
+                e.stopPropagation();
+                executarAtualizacaoAJAX();
+            });
+            
+            function executarAtualizacaoAJAX() {
+                console.log('Executando AJAX...');
+                
+                const formData = new FormData(form);
+                const submitButton = document.getElementById('submit-rifa-btn');
+                
+                // Desabilitar botão
+                if (submitButton) {
+                    submitButton.disabled = true;
+                    submitButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Atualizando...';
+                }
+                
+                fetch(form.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(response => {
+                    console.log('Resposta recebida:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Dados recebidos:', data);
+                    if (data.success) {
+                        showNotification('success', data.message, 'Sucesso!');
+                    } else {
+                        showNotification('error', data.message || 'Erro desconhecido', 'Erro!');
+                    }
+                })
+                .catch(error => {
+                    console.error('Erro na requisição:', error);
+                    showNotification('error', 'Erro ao atualizar rifa. Tente novamente.', 'Erro!');
+                })
+                .finally(() => {
+                    // Reabilitar botão
+                    if (submitButton) {
+                        submitButton.disabled = false;
+                        submitButton.innerHTML = '<i class="fas fa-save me-2"></i>Atualizar Rifa';
+                    }
+                });
+            }
+            }, 100); // Aguardar 100ms para garantir que o DOM esteja carregado
+        }); // Fechar DOMContentLoaded
+
+        // Controle dos campos SBT - Versão simplificada
+        window.addEventListener('load', function() {
+            console.log('Página carregada completamente');
+            
+            const sbtEnabled = document.getElementById('sbt_background_enabled');
+            const sbtControls = document.getElementById('sbt-controls');
+            
+            console.log('Elementos encontrados:', {
+                sbtEnabled: !!sbtEnabled,
+                sbtControls: !!sbtControls
+            });
+            
+            if (sbtEnabled && sbtControls) {
+                // Função para mostrar/ocultar controles
+                function toggleControls() {
+                    if (sbtEnabled.checked) {
+                        sbtControls.style.display = 'block';
+                        console.log('Controles SBT exibidos');
+                    } else {
+                        sbtControls.style.display = 'none';
+                        console.log('Controles SBT ocultados');
+                    }
+                }
+                
+                // Event listener para mudanças
+                sbtEnabled.addEventListener('change', toggleControls);
+                
+                // Estado inicial
+                toggleControls();
+                
+                // Inicializar slider
+                const slider = document.getElementById('sbt_background_size');
+                if (slider) {
+                    updateSizeDisplay(slider.value);
+                    console.log('Slider inicializado:', slider.value);
+                }
+            }
+        });
+
+</body>
+</html>

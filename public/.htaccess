@@ -1,0 +1,62 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_URI} !^/escritorio
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    # Exceção: não redirecionar arquivos que realmente existem em public/
+    # Mas redirecionar tudo que não existe para o Laravel processar (incluindo 404s)
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+    
+    # Garantir que requisições para /storage que não existem passem pelo Laravel
+    RewriteCond %{REQUEST_URI} ^/storage/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Ajustar limites de upload para arquivos grandes (vídeos e imagens)
+# Nota: Essas configurações só funcionam com Apache. Para php artisan serve, use start-server.sh
+php_value upload_max_filesize 100M
+php_value post_max_size 100M
+php_value max_execution_time 600
+php_value max_input_time 600
+php_value memory_limit 1024M
+php_value max_file_uploads 20
+
+# Configurações adicionais para uploads grandes
+php_value file_uploads On
+php_value allow_url_fopen On
+php_value default_socket_timeout 600
+php_value max_input_vars 5000
+php_value memory_limit 1024M
+php_value max_file_uploads 20
+
+# Configurações adicionais para uploads grandes
+php_value file_uploads On
+php_value allow_url_fopen On
+php_value default_socket_timeout 600
+php_value max_input_vars 5000
+
+# Desativar regras do ModSecurity que bloqueiam multipart/form-data com arquivos legítimos (HTTP 406 Not Acceptable no LiteSpeed/cPanel)
+<IfModule mod_security2.c>
+    SecRuleEngine Off
+</IfModule>
+<IfModule mod_security.c>
+    SecFilterEngine Off
+    SecFilterScanPOST Off
+</IfModule>

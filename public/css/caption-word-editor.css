@@ -1,0 +1,139 @@
+/* Caption Word Editor Styles */
+.caption-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.caption-tab {
+    flex: 1;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    font-weight: 600;
+    color: #6b7280;
+    transition: all 0.2s;
+}
+
+.caption-tab.active {
+    color: #d97706;
+    border-bottom-color: #d97706;
+}
+
+.caption-tab:hover {
+    background: #f9fafb;
+}
+
+.caption-content {
+    position: relative;
+    min-height: 400px;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.caption-view {
+    display: none;
+}
+
+.caption-view.active {
+    display: block;
+}
+
+.caption-phrase-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: #f3f4f6;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+.phrase-info {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.phrase-number {
+    font-weight: 700;
+    color: #374151;
+}
+
+.phrase-time {
+    font-size: 12px;
+    color: #6b7280;
+    font-family: monospace;
+}
+
+.caption-words-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 8px;
+    background: #fafafa;
+    border-radius: 8px;
+}
+
+.caption-word-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+}
+
+.word-text-input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.word-time-inputs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.word-time-input {
+    flex: 1;
+    padding: 4px 6px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.time-separator {
+    color: #9ca3af;
+    font-size: 10px;
+}
+
+.word-play-btn {
+    padding: 4px 8px;
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    color: #d97706;
+}
+
+.word-play-btn:hover {
+    background: #e5e7eb;
+}
+
+.caption-word-list {
+    overflow-y: auto;
+    max-height: 45vh;
+    padding-right: 8px;
+}

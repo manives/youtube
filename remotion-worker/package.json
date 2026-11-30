@@ -1,0 +1,24 @@
+{
+  "name": "remotion-worker",
+  "version": "1.0.0",
+  "description": "Worker autônomo Remotion para renderização de vídeos TopMídia",
+  "main": "worker.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "node worker.mjs --daemon",
+    "once": "node worker.mjs --once",
+    "status": "./status-service.sh",
+    "restart": "./restart-service.sh"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.354",
+    "@remotion/renderer": "^4.0.354",
+    "remotion": "^4.0.354",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "typescript": "^5.4.0"
+  }
+}

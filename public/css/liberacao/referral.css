@@ -1,0 +1,101 @@
+/* Ajustes visuais para o Select2 com Temas Bootstrap 5 */
+.select2-container--bootstrap-5 .select2-selection {
+    border-radius: 18px;
+    height: calc(3.5rem + 2px);
+    padding: 1rem 0.75rem;
+}
+
+.select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+    line-height: normal;
+    padding-left: 0;
+}
+
+.select2-result-user img {
+    border: 2px solid #2563eb;
+}
+
+.select2-results__option--highlighted .select2-result-user img {
+    border-color: #fff;
+}
+
+/* Ajustes Específicos para o Modal Customizado de Indicação (Estilo Perfil) */
+.swal2-referral-custom-popup {
+    border-radius: 32px !important;
+    padding: 1.5rem 1rem 2rem 1rem !important;
+    max-width: 520px !important;
+}
+
+.referral-input-style {
+    border-radius: 18px !important;
+    padding: 16px 20px !important;
+    border: 2px solid #e2e8f0 !important;
+    background-color: #fcfdfe !important;
+    transition: all 0.2s;
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1e1b4b;
+}
+
+.referral-input-style:focus {
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.08) !important;
+    background-color: #ffffff !important;
+    outline: none;
+}
+
+.referral-input-style::placeholder {
+    color: #94a3b8;
+}
+
+.referral-btn-style {
+    border-radius: 50px !important;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+    border: none !important;
+    box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35) !important;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.referral-btn-style:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 8px 25px rgba(37, 99, 235, 0.45) !important;
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+}
+
+.referral-btn-cancel {
+    border-radius: 50px !important;
+    background-color: #f1f5f9 !important;
+    color: #64748b !important;
+    border: 2px solid #e2e8f0 !important;
+    transition: all 0.2s !important;
+}
+
+.referral-btn-cancel:hover {
+    background-color: #e2e8f0 !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+
+.swal2-html-container .input-group .btn {
+    border-radius: 0 18px 18px 0 !important;
+    padding: 0px 20px !important;
+    height: 51px !important;
+    margin-top: 2px !important;
+}
+
+.swal2-html-container .input-group .form-control {
+    border-radius: 18px 0 0 18px !important;
+}
+
+/* Loader para imagens no Select2 de indicação */
+.user-img-loader {
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #6c5ce7;
+    border-radius: 50%;
+    animation: referral-spin 0.8s linear infinite;
+}
+
+@keyframes referral-spin {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}

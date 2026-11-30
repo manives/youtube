@@ -1,0 +1,172 @@
+/**
+ * RENDER ENGINE MUXER — HIGH PERFORMANCE DETERMINISTIC EXPORT
+ * Uses WebCodecs (VideoEncoder/AudioEncoder) + mp4-muxer
+ * 
+ * v1.0 - Initial Implementation
+ */
+
+export async function exportVideoWithMuxer({
+    canvas,
+    audioBuffer,
+    duration,
+    fps = 30,
+    bitrate = 20_000_000,
+    renderFrameFn, // async (currentTime) => void
+    onProgress
+}) {
+    // 1. Load mp4-muxer dynamically if not present
+    if (typeof window.Mp4Muxer === 'undefined') {
+        await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = '/js/video/mp4-muxer.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
+    }
+
+    const Mp4Muxer = window.Mp4Muxer;
+    const totalFrames = Math.floor(duration * fps);
+
+    // 2. Setup Muxer
+    const target = new Mp4Muxer.ArrayBufferTarget();
+    const muxer = new Mp4Muxer.Muxer({
+        target,
+        video: {
+            codec: 'avc',
+            width: canvas.width,
+            height: canvas.height,
+            frameRate: fps,
+            avc: { format: 'avc' } // Explicit format hint for mp4-muxer
+        },
+        audio: audioBuffer ? {
+            codec: 'aac',
+            sampleRate: audioBuffer.sampleRate,
+            numberOfChannels: audioBuffer.numberOfChannels
+        } : undefined,
+        fastStart: 'in-memory'
+    });
+
+    // 3. Setup Video Encoder
+    const videoEncoder = new VideoEncoder({
+        output: (chunk, metadata) => muxer.addVideoChunk(chunk, metadata),
+        error: (e) => console.error('VideoEncoder error:', e)
+    });
+
+    videoEncoder.configure({
+        codec: 'avc1.4d002a', // Main Profile Level 4.2
+        width: canvas.width,
+        height: canvas.height,
+        bitrate: bitrate,
+        framerate: fps,
+        latencyMode: 'quality'
+    });
+
+    // 4. Render & Encode Loop (Deterministic)
+    console.log(`[MuxerEngine] Starting render for ${duration}s at ${fps}fps (${totalFrames} frames)`);
+
+    for (let i = 0; i < totalFrames; i++) {
+        const currentTime = i / fps;
+
+        if (onProgress && i === 0) {
+            onProgress(0.01, 'Renderizando primeiro frame...');
+        }
+
+        // Render step
+        await renderFrameFn(currentTime);
+
+        // Capture canvas
+        const bitmap = await createImageBitmap(canvas);
+        const frame = new VideoFrame(bitmap, {
+            timestamp: (i * 1_000_000) / fps, // In microseconds
+            duration: 1_000_000 / fps
+        });
+
+        if (videoEncoder.encodeQueueSize > 2) {
+            await new Promise(r => videoEncoder.addEventListener('dequeue', r, { once: true }));
+        }
+
+        videoEncoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+        frame.close();
+        bitmap.close();
+
+        if (onProgress && i % 10 === 0) {
+            onProgress((i / totalFrames) * 0.9); // Reserve 10% for finalization
+            await new Promise(r => setTimeout(r, 0)); // Yield to UI
+        }
+    }
+
+    console.log('[MuxerEngine] Finalizing video encoding...');
+    if (onProgress) onProgress(0.91, 'Finalizando vídeo...');
+    await videoEncoder.flush();
+    videoEncoder.close();
+
+    // 5. Audio Encoding (if buffer provided)
+    if (audioBuffer) {
+        console.log('[MuxerEngine] Encoding audio...');
+        if (onProgress) onProgress(0.92, 'Processando áudio final...');
+
+        const audioEncoder = new AudioEncoder({
+            output: (chunk, metadata) => muxer.addAudioChunk(chunk, metadata),
+            error: (e) => console.error('AudioEncoder error:', e)
+        });
+
+        audioEncoder.configure({
+            codec: 'mp4a.40.2', // AAC-LC
+            sampleRate: audioBuffer.sampleRate,
+            numberOfChannels: audioBuffer.numberOfChannels,
+            bitrate: 128_000
+        });
+
+        const totalSamples = audioBuffer.length;
+        const sampleSize = 1024;
+        for (let offset = 0; offset < totalSamples; offset += sampleSize) {
+            if (audioEncoder.encodeQueueSize > 5) {
+                await new Promise(r => audioEncoder.addEventListener('dequeue', r, { once: true }));
+            }
+
+            const length = Math.min(sampleSize, totalSamples - offset);
+            const audioData = new AudioData({
+                format: 'f32',
+                sampleRate: audioBuffer.sampleRate,
+                numberOfFrames: length,
+                numberOfChannels: audioBuffer.numberOfChannels,
+                timestamp: (offset * 1_000_000) / audioBuffer.sampleRate,
+                data: combineChannels(audioBuffer, offset, length)
+            });
+
+            audioEncoder.encode(audioData);
+            audioData.close();
+
+            if (onProgress && offset % (sampleSize * 50) === 0) {
+                const audioProgress = 0.92 + (offset / totalSamples) * 0.06;
+                onProgress(audioProgress, 'Codificando áudio...');
+            }
+        }
+
+        if (onProgress) onProgress(0.98, 'Sincronizando áudio e vídeo...');
+        await audioEncoder.flush();
+        audioEncoder.close();
+    }
+
+    // 6. Finalize
+    console.log('[MuxerEngine] Finalizing muxer...');
+    if (onProgress) onProgress(0.99, 'Gerando arquivo MP4...');
+    muxer.finalize();
+    const { buffer } = target;
+
+    if (onProgress) onProgress(1.0, 'Concluído!');
+    return new Blob([buffer], { type: 'video/mp4' });
+}
+
+// Helper: Interleave channels for AudioData
+function combineChannels(audioBuffer, offset, length) {
+    const channels = audioBuffer.numberOfChannels;
+    const combined = new Float32Array(length * channels);
+    for (let i = 0; i < length; i++) {
+        for (let c = 0; c < channels; c++) {
+            combined[i * channels + c] = audioBuffer.getChannelData(c)[offset + i];
+        }
+    }
+    return combined;
+}

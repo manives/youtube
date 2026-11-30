@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  cifra-engine:
+    build: .
+    container_name: cifra_engine
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_NAME=CifraEngine
+      - APP_ENV=production
+      - HOST=0.0.0.0
+      - PORT=8000
+      - USE_DEMUCS=false
+      - CHORD_DETECTOR=auto
+      - CHORD_DISPLAY_MODE=simple
+    volumes:
+      - ./storage:/app/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

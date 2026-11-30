@@ -1,0 +1,1 @@
+// Arquivo vazio - aviso legal removido

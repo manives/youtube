@@ -1,0 +1,210 @@
+/* Estilos para o PDF do contrato de liberação */
+
+/* Configuração de página específica para DomPDF */
+@page {
+  margin-top: 90px; /* Espaço para o cabeçalho */
+  margin-right: 40px;
+  margin-bottom: 70px; /* Espaço para o rodapé */
+  margin-left: 40px;
+  
+  /* Título no cabeçalho de cada página */
+  @top-center {
+    content: "INSTRUMENTO DE AUTORIZAÇÃO PARA INCLUSÃO EM FONOGRAMA DE OBRA LITERO-MUSICAL";
+    font-family: Arial, sans-serif;
+    font-size: 34px; /* Aumentado em 5px, era 29px */
+    font-weight: bold;
+    margin-bottom: 20px;
+  }
+  
+  /* Número da página no rodapé */
+  @bottom-center {
+    content: "Página " counter(page) " de " counter(pages);
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+  }
+}
+
+/* Estilo para o corpo do documento */
+body {
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 20px;
+  position: relative;
+}
+
+/* Seletor específico para o cabeçalho do contrato */
+.contrato-cabecalho h1 {
+  font-size: 34px; /* Aumentado em 5px, era 29px */
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 25px;
+  text-transform: uppercase;
+}
+
+/* Regras para controle de quebras de página */
+/* Evitar que títulos fiquem isolados no final da página */
+h1, h2, h3, .section-title, .secao-titulo, .info-geral-title {
+  page-break-after: avoid;
+}
+
+/* Evitar quebras no meio de cláusulas e parágrafos importantes */
+.clause, .clausula-item, .info-item {
+  orphans: 4;
+  widows: 4;
+}
+
+/* Garantir que a assinatura não seja quebrada entre páginas */
+.assinatura-container, .signature-area, .data-assinatura {
+  page-break-inside: avoid;
+}
+
+/* Letra da obra - configuração para fluxo contínuo */
+.letra-obra {
+  page-break-before: auto;
+  page-break-after: auto;
+  page-break-inside: auto;
+}
+
+.letra-obra-titulo {
+  page-break-after: avoid;
+}
+
+.letra-box {
+  white-space: pre-line;
+  orphans: 4;
+  widows: 4;
+}
+
+/* Otimizações adicionais para evitar páginas em branco */
+.pagina-final {
+  page-break-before: auto;
+}
+
+/* Estilos para o cabeçalho em cada página (cabeçalho fixo) */
+.header-page-css {
+  text-align: center;
+  font-weight: bold;
+  font-size: 14px;
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 20px auto;
+}
+
+/* Estilos específicos para a seção da letra */
+.letra-box {
+  font-size: 14px;
+  margin-top: 20px;
+  margin-bottom: 30px;
+  text-align: left;
+  white-space: pre-line;
+  line-height: 1.4;
+  padding-bottom: 50px; /* Espaço adicional para evitar conflito com rodapé */
+}
+
+.letra-obra-titulo {
+  font-size: 18px;
+  font-weight: bold;
+  margin-top: 40px;
+  margin-bottom: 15px;
+  text-transform: uppercase;
+}
+
+/* Ajustes para assinaturas */
+.assinatura-container {
+  margin-top: 40px;
+  margin-bottom: 60px;
+  text-align: center;
+}
+
+.assinatura-linha {
+  width: 70%;
+  margin: 80px auto 8px auto;
+  border-bottom: 1px solid #000;
+}
+
+/* Classes adicionais para garantir compatibilidade */
+.composer-name, .artist-name {
+  font-weight: bold;
+}
+
+.section-title {
+  font-weight: bold;
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.clause {
+  margin-bottom: 15px;
+  text-align: justify;
+}
+
+/* Forçar que termos em caixa alta sejam em negrito */
+strong, 
+.composer-name, 
+.artista-destaque, 
+.campo-destaque, 
+.destaque {
+  font-weight: bold;
+}
+
+/* Estilos para os itens de informação */
+.info-item {
+  margin-bottom: 8px;
+}
+
+/* Ajusta espaçamento para melhorar legibilidade */
+.container {
+  position: relative;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* Estilos adicionais para melhorar a legibilidade do documento */
+p {
+  margin: 8px 0;
+  text-align: justify;
+  font-size: 14px;
+}
+
+/* Configuração para o cabeçalho de cada página */
+.page-header {
+  display: block !important;
+  position: running(header);
+  text-align: center;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 15px;
+  page-break-after: avoid;
+  visibility: visible !important;
+}
+
+.page-footer {
+  position: running(footer);
+  text-align: center;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+/* O título principal em cada página */
+#header-title {
+  font-weight: bold;
+  font-size: 16px;
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+#page-numbers {
+  text-align: center;
+  font-size: 12px;
+  margin-top: 20px;
+}
+
+/* Ajustes para títulos em negrito */
+strong {
+  font-weight: bold;
+} 

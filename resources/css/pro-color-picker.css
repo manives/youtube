@@ -1,0 +1,213 @@
+/* PRO COLOR PICKER CSS */
+
+.pro-color-picker {
+    position: absolute;
+    z-index: 100000;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.1);
+    width: 260px;
+    padding: 16px;
+    user-select: none;
+    font-family: 'Outfit', sans-serif;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.pro-cp-sat-val {
+    position: relative;
+    width: 100%;
+    height: 160px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    cursor: crosshair;
+    overflow: hidden;
+}
+
+.pro-cp-sat-val-white {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+}
+
+.pro-cp-sat-val-black {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(to top, #000, rgba(0, 0, 0, 0));
+}
+
+.pro-cp-sat-val-cursor {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+.pro-cp-controls {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-bottom: 16px;
+}
+
+.pro-cp-eye-dropper {
+    cursor: pointer;
+    font-size: 17px;
+    color: #475569;
+    padding: 0;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pro-cp-eye-dropper:hover {
+    color: #d97706;
+    transform: scale(1.15);
+}
+
+.pro-cp-sliders {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pro-cp-slider-container {
+    position: relative;
+    height: 14px;
+    border-radius: 7px;
+}
+
+.pro-cp-hue-slider {
+    background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+    cursor: pointer;
+    box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.pro-cp-alpha-slider {
+    background-image:
+        linear-gradient(45deg, #eee 25%, transparent 25%),
+        linear-gradient(-45deg, #eee 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee 75%),
+        linear-gradient(-45deg, transparent 75%, #eee 75%);
+    background-size: 10px 10px;
+    background-position: 0 0, 0 5px, 5px 5px, 5px 0;
+    cursor: pointer;
+}
+
+.pro-cp-alpha-slider-inner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 7px;
+}
+
+.pro-cp-slider-cursor {
+    position: absolute;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+}
+
+.pro-cp-inputs {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.pro-cp-format-group {
+    flex: 1;
+    display: flex;
+    background: #f8fafc;
+    border-radius: 8px;
+    overflow: hidden;
+    align-items: center;
+    border: 1px solid #e2e8f0;
+    height: 36px;
+}
+
+.pro-cp-format-select {
+    font-size: 12px;
+    border: none !important;
+    padding: 0 4px;
+    background: transparent;
+    cursor: pointer;
+    font-weight: 500;
+    color: #475569;
+    outline: none;
+    height: 100% !important;
+    width: 55px;
+    box-shadow: none !important;
+}
+
+.pro-cp-hex-input {
+    flex: 1;
+    font-size: 14px;
+    border: none !important;
+    padding: 0 8px;
+    background: #f1f5f9;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: #1e293b !important;
+    outline: none;
+    text-align: center;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 80px;
+}
+
+.pro-cp-alpha-group {
+    width: 60px;
+    display: flex;
+    background: #f8fafc;
+    border-radius: 8px;
+    overflow: hidden;
+    align-items: center;
+    border: 1px solid #e2e8f0;
+    height: 36px;
+}
+
+.pro-cp-alpha-input {
+    flex: 1;
+    font-size: 13px;
+    border: none !important;
+    padding: 0;
+    background: transparent !important;
+    text-align: right;
+    font-weight: 600;
+    color: #1e293b !important;
+    outline: none;
+    height: 100% !important;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.pro-cp-alpha-label {
+    font-size: 11px;
+    color: #64748b;
+    padding: 0 6px 0 2px;
+    font-weight: 500;
+}

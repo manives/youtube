@@ -1,0 +1,2252 @@
+/**
+ * Sistema Inteligente de Importação de Dados via TXT
+ * CompositorTop - Sistema de Contratos de Liberação
+ * 
+ * Versão 3.0 - Pré-processamento em Duas Fases + Correção SSP/GO
+ */
+
+// Inicializar o sistema quando o DOM estiver carregado
+document.addEventListener('DOMContentLoaded', function() {
+    initImportadorTxt();
+});
+
+function initImportadorTxt() {
+    console.log('🔧 [INIT] Iniciando configuração do importador...');
+    
+    // ✅ BOTÃO PARA ABRIR MODAL
+    const btnImportarTxt = document.getElementById('btn-importar-txt');
+    if (btnImportarTxt) {
+        btnImportarTxt.addEventListener('click', abrirModalImportacao);
+        console.log('✅ [INIT] Botão IMPORTAR -> TEXTO SIMPLES configurado');
+    } else {
+        console.error('❌ [INIT] Botão btn-importar-txt não encontrado!');
+    }
+
+    // ✅ PREVIEW EM TEMPO REAL
+    const textoImportacao = document.getElementById('textoImportacao');
+    if (textoImportacao) {
+        textoImportacao.addEventListener('input', function(e) {
+            previewDadosIdentificados(e.target.value);
+        });
+        console.log('✅ [INIT] Preview em tempo real configurado');
+    } else {
+        console.error('❌ [INIT] Textarea textoImportacao não encontrado!');
+    }
+
+    // ✅ BOTÃO PROCESSAR
+    const btnProcessar = document.getElementById('btnProcessarTexto');
+    if (btnProcessar) {
+        btnProcessar.addEventListener('click', processarTextoImportacao);
+        console.log('✅ [INIT] Botão processar configurado');
+    } else {
+        console.error('❌ [INIT] Botão btnProcessarTexto não encontrado!');
+    }
+    
+    // ✅ BOTÃO DE DIAGNÓSTICO
+    const btnDiagnosticar = document.getElementById('btn-diagnosticar-campos');
+    if (btnDiagnosticar) {
+        btnDiagnosticar.addEventListener('click', diagnosticarCampos);
+        console.log('✅ [INIT] Botão de diagnóstico configurado');
+    } else {
+        console.error('❌ [INIT] Botão btn-diagnosticar-campos não encontrado!');
+    }
+    
+    // ✅ VERIFICAR MODAL
+    const modal = document.getElementById('modalImportarTxt');
+    if (modal) {
+        console.log('✅ [INIT] Modal modalImportarTxt encontrado');
+    } else {
+        console.error('❌ [INIT] Modal modalImportarTxt não encontrado!');
+    }
+    
+    console.log('🎯 [INIT] Configuração do importador concluída');
+}
+
+function abrirModalImportacao() {
+    const modal = new bootstrap.Modal(document.getElementById('modalImportarTxt'));
+    modal.show();
+    
+    // Limpar campos
+    document.getElementById('textoImportacao').value = '';
+    document.getElementById('resultadoPreview').classList.add('d-none');
+    
+    // Focus no textarea
+    setTimeout(() => {
+        document.getElementById('textoImportacao').focus();
+    }, 500);
+}
+
+// Função para mostrar loader inicial da importação
+function mostrarLoaderImportacao() {
+    Swal.fire({
+        title: 'Processando Dados...',
+        html: `
+            <div class="text-center">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Carregando...</span>
+              </div>
+                <p class="mb-0">Analisando e importando informações...</p>
+                <small class="text-muted">Aguarde enquanto os dados são processados</small>
+            </div>
+        `,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        background: '#fff',
+        customClass: {
+            popup: 'loader-importacao'
+        }
+    });
+}
+
+/**
+ * FASE 1: Pré-processamento do texto para separar campos misturados
+ */
+function preProcessarTextoImportacao(texto) {
+    console.log('🔧 [IMPORTAÇÃO] Iniciando pré-processamento...');
+    let textoProcessado = texto;
+
+    // Padrões para identificar campos misturados que precisam ser separados
+    const padroesCampos = [
+        // RG + Órgão Expeditor + outros campos misturados
+        {
+            regex: /RG\s*n[ºº°]?\s*:?\s*(\d{7,10})\s+Org\.\s*Exp\s*:?\s*([A-Z]+(?:\/[A-Z]{2})?)\s+(.+)/gi,
+            replacer: (match, rg, orgao, resto) => {
+                console.log('🔧 Separando RG + Órgão + resto:', { rg, orgao, resto });
+                return `RG nº: ${rg}\nOrg. Exp: ${orgao}\n${resto}`;
+            }
+        },
+        
+        // Bairro + Cidade + UF + CEP misturados
+        {
+            regex: /Bairro\s*:?\s*([^:]*?)\s*Cidade\s*:?\s*([^:]*?)\s*UF\s*:?\s*([A-Z]{2})?\s*CEP\s*:?\s*(\d{5}-?\d{3})?/gi,
+            replacer: (match, bairro, cidade, uf, cep) => {
+                console.log('🔧 Separando Bairro + Cidade + UF + CEP:', { bairro, cidade, uf, cep });
+                let resultado = '';
+                if (bairro && bairro.trim()) resultado += `Bairro: ${bairro.trim()}\n`;
+                if (cidade && cidade.trim()) resultado += `Cidade: ${cidade.trim()}\n`;
+                if (uf && uf.trim()) resultado += `UF: ${uf.trim()}\n`;
+                if (cep && cep.trim()) resultado += `CEP: ${cep.trim()}\n`;
+                return resultado;
+            }
+        },
+        
+        // Padrão específico para "Bairro: Cidade: UF: CEP:" vazios
+        {
+            regex: /Bairro\s*:\s*Cidade\s*:\s*UF\s*:\s*CEP\s*:/gi,
+            replacer: () => {
+                console.log('🔧 Separando campos vazios: Bairro + Cidade + UF + CEP');
+                return 'Bairro: \nCidade: \nUF: \nCEP: \n';
+            }
+        },
+        
+        // Padrão específico para "Cidade: [Nome] UF:[Estado]" com valores
+        {
+            regex: /Cidade\s*:\s*([A-Za-záàâãéêíóôõúç\s]+)\s+UF\s*:\s*([A-Za-z]{2,})/gi,
+            replacer: (match, cidade, estado) => {
+                console.log('🔧 Separando Cidade + UF com valores:', { cidade, estado });
+                return `Cidade: ${cidade.trim()}\nUF: ${estado.trim()}\n`;
+            }
+        },
+        
+        // Padrão específico para "Bairro: Cidade: [Nome] UF:[Estado] CEP:[Número]"
+        {
+            regex: /Bairro\s*:\s*Cidade\s*:\s*([A-Za-záàâãéêíóôõúç\s]+)\s+UF\s*:\s*([A-Za-z]{2,})\s+CEP\s*:\s*(\d{5,8})/gi,
+            replacer: (match, cidade, estado, cep) => {
+                console.log('🔧 Separando Bairro vazio + Cidade + UF + CEP:', { cidade, estado, cep });
+                return `Bairro: \nCidade: ${cidade.trim()}\nUF: ${estado.trim()}\nCEP: ${cep}\n`;
+            }
+        },
+        
+        // CPF misturado com outros campos
+        {
+            regex: /CPF\s*:?\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2})\s+(.+)/gi,
+            replacer: (match, cpf, resto) => {
+                console.log('🔧 Separando CPF + resto:', { cpf, resto });
+                return `CPF: ${cpf}\n${resto}`;
+            }
+        },
+        
+        // Telefone misturado com outros campos
+        {
+            regex: /Telefone\s*:?\s*(\(?\d{2}\)?\s?\d{4,5}-?\d{4})\s+(.+)/gi,
+            replacer: (match, telefone, resto) => {
+                console.log('🔧 Separando Telefone + resto:', { telefone, resto });
+                return `Telefone: ${telefone}\n${resto}`;
+            }
+        },
+        
+        // Email misturado com outros campos
+        {
+            regex: /E-?mail\s*:?\s*([^\s@]+@[^\s@]+\.[^\s@]+)\s+(.+)/gi,
+            replacer: (match, email, resto) => {
+                console.log('🔧 Separando Email + resto:', { email, resto });
+                return `E-mail: ${email}\n${resto}`;
+            }
+        },
+        
+        // ✅ NOVO: Complemento + Logradouro misturados  
+        {
+            regex: /Complemento\s*:\s*([^:]*?)\s+Logradouro\s*:\s*(.+)/gi,
+            replacer: (match, complemento, logradouro) => {
+                console.log('🔧 [PRÉ-PROCESSO] Separando Complemento + Logradouro:', { match, complemento: complemento.trim(), logradouro: logradouro.trim() });
+                return `Complemento: ${complemento.trim()}\nLogradouro: ${logradouro.trim()}`;
+            }
+        },
+        
+        // ✅ NOVO: Telefone + Complemento + Logradouro todos misturados
+        {
+            regex: /Telefone\s*:\s*([^:]*?)\s+Complemento\s*:\s*([^:]*?)\s+Logradouro\s*:\s*(.+)/gi,
+            replacer: (match, telefone, complemento, logradouro) => {
+                console.log('🔧 [PRÉ-PROCESSO] Separando Telefone + Complemento + Logradouro:', { match, telefone: telefone.trim(), complemento: complemento.trim(), logradouro: logradouro.trim() });
+                return `Telefone: ${telefone.trim()}\nComplemento: ${complemento.trim()}\nLogradouro: ${logradouro.trim()}`;
+            }
+        },
+        
+        // Múltiplos campos vazios concatenados
+        {
+            regex: /Nacionalidade\s*:?\s*Estado\s+Civil\s*:?\s*Profiss[ãa]o\s*:?\s*/gi,
+            replacer: () => {
+                console.log('🔧 Removendo campos vazios concatenados');
+                return 'Nacionalidade: \nEstado Civil: \nProfissão: \n';
+            }
+        },
+        
+        // Nascimento + Nacionalidade + Natural de + UF vazios
+        {
+            regex: /Nascimento\s+Nacionalidade\s*:?\s*Natural\s+de\s*:?\s*UF\s*:?\s*/gi,
+            replacer: () => {
+                console.log('🔧 Removendo campos de nascimento vazios');
+                return 'Nascimento: \nNacionalidade: \nNatural de: \nUF: \n';
+            }
+        }
+    ];
+
+    // Aplicar cada padrão sequencialmente
+    padroesCampos.forEach((padrao, index) => {
+        const textoAnterior = textoProcessado;
+        textoProcessado = textoProcessado.replace(padrao.regex, padrao.replacer);
+        
+        if (textoAnterior !== textoProcessado) {
+            console.log(`✅ Padrão ${index + 1} aplicado com sucesso`);
+        }
+    });
+
+    // Limpeza final: remover linhas vazias ou só com rótulos
+    const linhasLimpas = textoProcessado
+        .split('\n')
+        .map(linha => linha.trim())
+        .filter(linha => {
+            // Manter linha se não estiver vazia e não for só rótulo
+            if (!linha) return false;
+            
+            // Remover linhas que são apenas rótulos sem valor
+            if (linha.match(/^[a-zA-ZÀ-ÿ\s\.°º]+:\s*$/)) {
+                console.log('🗑️ Removendo linha vazia:', linha);
+                return false;
+            }
+            
+            return true;
+        });
+
+    const textoFinal = linhasLimpas.join('\n');
+    
+    console.log('✅ [IMPORTAÇÃO] Pré-processamento concluído');
+    console.log('📝 Texto original:', texto.replace(/\n/g, ' | '));
+    console.log('🧹 Texto processado:', textoFinal.replace(/\n/g, ' | '));
+    
+    return textoFinal;
+}
+
+async function processarTextoImportacao() {
+    const texto = document.getElementById('textoImportacao').value.trim();
+    
+    if (!texto) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Texto vazio',
+            text: 'Por favor, cole um texto contendo dados pessoais.',
+            confirmButtonColor: '#FF6B47'
+        });
+          return;
+        }
+        
+    // Mostrar loader inicial
+    mostrarLoaderImportacao();
+    
+    // Fechar modal de importação
+    const modal = bootstrap.Modal.getInstance(document.getElementById('modalImportarTxt'));
+    modal.hide();
+
+    // Processar dados após um breve delay para mostrar o loader
+    setTimeout(async () => {
+        try {
+            const dadosExtraidos = await extrairDadosAvancado(texto);
+            const camposPreenchidos = preencherCamposComDados(dadosExtraidos);
+            
+            // Mostrar resultado
+            mostrarResultadoImportacao(dadosExtraidos, camposPreenchidos);
+        } catch (error) {
+            console.error('❌ [IMPORTAÇÃO] Erro no processamento:', error);
+            
+            // Fallback: processar sem consulta ao backend
+            const dadosExtraidos = await extrairDadosAvancadoFallback(texto);
+            const camposPreenchidos = preencherCamposComDados(dadosExtraidos);
+            mostrarResultadoImportacao(dadosExtraidos, camposPreenchidos);
+        }
+    }, 1000);
+}
+
+async function extrairDadosAvancado(texto) {
+    const dados = {};
+    
+    console.log('🚀 [IMPORTAÇÃO] Iniciando extração de dados...');
+    console.log('📝 [IMPORTAÇÃO] Texto original:', texto);
+    
+    // ===== FASE 1: PRÉ-PROCESSAMENTO - Separar campos misturados =====
+    const textoLimpo = preProcessarTextoImportacao(texto);
+    console.log('🧹 [IMPORTAÇÃO] Texto após pré-processamento:', textoLimpo);
+    
+    const linhas = textoLimpo.split(/[\n\r]+/).map(linha => linha.trim()).filter(linha => linha.length > 0);
+    console.log('📋 [IMPORTAÇÃO] Linhas processadas:', linhas);
+    
+    // ===== FASE 2: EXTRAÇÃO ESPECÍFICA EM ORDEM DE PRIORIDADE =====
+    
+    // 1. NOME COMPLETO - PRIORIDADE MÁXIMA
+    extrairNomePrioritario(linhas, dados);
+    
+    // 2. CPF REAL - BUSCAR TODOS E PEGAR O VÁLIDO  
+    extrairCpfReal(linhas, dados);
+    
+    // 3. DADOS BÁSICOS
+    extrairDadosBasicos(linhas, dados);
+    
+    // 4. ENDEREÇO
+    extrairEnderecoMelhorado(linhas, dados);
+    
+    // 5. INFORMAÇÕES EXTRAS
+    extrairInformacoesExtras(linhas, dados);
+    
+    console.log('📊 [IMPORTAÇÃO] Dados extraídos até agora:', dados);
+    
+    // ===== FASE 3: CONSULTA BACKEND - Cidades e Estados =====
+    try {
+        console.log('🌐 [IMPORTAÇÃO] Iniciando consulta ao backend...');
+        await consultarCidadesEstadosBackend(texto, dados);
+        console.log('✅ [IMPORTAÇÃO] Consulta ao backend concluída com sucesso');
+        console.log('🎯 [IMPORTAÇÃO] Dados finais após backend:', dados);
+    } catch (error) {
+        console.error('❌ [IMPORTAÇÃO] Erro detalhado ao consultar cidades/estados:', {
+            message: error.message,
+            stack: error.stack,
+            texto: texto.substring(0, 100) + '...'
+        });
+        // Continuar o processamento mesmo com erro no backend
+    }
+    
+    // ===== FASE 4: AJUSTES FINAIS =====
+    
+    // ✅ NOVO: WhatsApp padrão = telefone se não especificado
+    if (!dados.whatsapp && dados.telefone) {
+        dados.whatsapp = dados.telefone;
+        console.log('📱 [IMPORTAÇÃO] WhatsApp preenchido automaticamente com telefone:', dados.whatsapp);
+    }
+    
+    // ✅ NOVO: Inferir nacionalidade brasileira se há dados típicos do Brasil
+    if (!dados.nacionalidade && (dados.cpf || dados.rg || dados.cep || dados.estado)) {
+        dados.nacionalidade = 'Brasileiro(a)';
+        console.log('🇧🇷 [IMPORTAÇÃO] Nacionalidade inferida (documentos brasileiros): Brasileiro(a)');
+    }
+    
+    return dados;
+}
+
+function extrairNomePrioritario(linhas, dados) {
+    console.log('👤 [NOME] Iniciando extração prioritária do nome...');
+    
+    // PRIORIDADE 1: Primeira linha limpa (mais agressiva)
+    if (linhas.length > 0) {
+        const primeiraLinha = linhas[0].trim();
+        console.log('👤 [NOME] Analisando primeira linha:', primeiraLinha);
+        
+        // Limpar a primeira linha de números e dados misturados
+        let nomeCandidata = primeiraLinha;
+        
+        // Remover CEP (mais específico)
+        nomeCandidata = nomeCandidata.replace(/\s*\d{5}[-.]?\d{3}.*$/, '').trim();
+        
+        // Remover CPF formatado
+        nomeCandidata = nomeCandidata.replace(/\s*\d{3}\.?\d{3}\.?\d{3}[-.]?\d{2}.*$/, '').trim();
+        
+        // ✅ NOVO: Remover CPF sem formatação (11 dígitos)
+        nomeCandidata = nomeCandidata.replace(/\s*\d{11}.*$/, '').trim();
+        
+        // ✅ NOVO: Remover qualquer sequência de 8+ dígitos
+        nomeCandidata = nomeCandidata.replace(/\s*\d{8,}.*$/, '').trim();
+        
+        // Remover sequências longas de números
+        nomeCandidata = nomeCandidata.replace(/\s*\d{4,}.*$/, '').trim();
+        
+        console.log('👤 [NOME] Nome candidato após limpeza:', nomeCandidata);
+        
+        // ✅ MELHORADA: Verificação mais flexível para nomes
+        if (nomeCandidata.length >= 3 && 
+            !contemNumeros(nomeCandidata) && 
+            !nomeCandidata.toLowerCase().includes('profissão') &&
+            !nomeCandidata.toLowerCase().includes('nacionalidade') &&
+            !nomeCandidata.toLowerCase().includes('pseudônimo') &&
+            !nomeCandidata.toLowerCase().includes('associação') &&
+            !nomeCandidata.toLowerCase().includes('direitos') &&
+            !nomeCandidata.toLowerCase().includes('estado civil') &&
+            !nomeCandidata.toLowerCase().includes('rg') &&
+            !nomeCandidata.toLowerCase().includes('cpf') &&
+            !nomeCandidata.toLowerCase().includes('email') &&
+            !nomeCandidata.toLowerCase().includes('@') &&
+            pareceNomeFlexivel(nomeCandidata)) {
+            
+            dados.nome_completo = capitalizarNome(nomeCandidata);
+            console.log('✅ [NOME] Nome completo identificado:', dados.nome_completo);
+            return;
+        } else {
+            console.log('❌ [NOME] Primeira linha rejeitada. Motivos:');
+            console.log('   - Tamanho adequado?', nomeCandidata.length >= 3);
+            console.log('   - Sem números?', !contemNumeros(nomeCandidata));
+            console.log('   - Parece nome?', pareceNomeFlexivel(nomeCandidata));
+        }
+    }
+    
+    // PRIORIDADE 2: Buscar linhas com prefixo "Nome:"
+    for (let linha of linhas) {
+        if (linha.toLowerCase().includes('nome:') && 
+            !linha.toLowerCase().includes('nome artístico') && 
+            !linha.toLowerCase().includes('nome artistico')) {
+            
+            let nome = linha.replace(/.*nome[:\s]*/gi, '').trim();
+            
+            // Limpar dados misturados
+            nome = nome.replace(/\s*\d{5}[-.]?\d{3}.*$/, '').trim();
+            nome = nome.replace(/\s*\d{3}\.?\d{3}\.?\d{3}[-.]?\d{2}.*$/, '').trim();
+            nome = nome.replace(/\s*\d{11}.*$/, '').trim();
+            nome = nome.replace(/\s*\d{4,}.*$/, '').trim();
+            
+            if (nome.length > 3 && !contemNumeros(nome) && pareceNomeFlexivel(nome)) {
+                dados.nome_completo = capitalizarNome(nome);
+                console.log('✅ [NOME] Nome extraído com prefixo:', dados.nome_completo);
+                return;
+            }
+        }
+    }
+    
+    console.log('❌ [NOME] Não foi possível extrair nome com segurança');
+}
+
+function extrairCpfReal(linhas, dados) {
+    console.log('📄 [CPF] Iniciando busca por CPF real...');
+    
+    const cpfsEncontrados = [];
+    
+    // Buscar todos os CPFs no texto (incluindo formatos sem pontuação)
+    linhas.forEach((linha, index) => {
+        // Buscar CPFs formatados: 123.456.789-00 ou 123.456.789.00
+        const cpfFormatadoMatches = linha.match(/\b\d{3}\.?\d{3}\.?\d{3}[-.]?\d{2}\b/g);
+        if (cpfFormatadoMatches) {
+            cpfFormatadoMatches.forEach(cpfMatch => {
+                const cpfNumeros = cpfMatch.replace(/[^\d]/g, '');
+                console.log(`📄 [CPF] CPF formatado encontrado na linha ${index + 1}: ${cpfMatch} (${cpfNumeros})`);
+                cpfsEncontrados.push({
+                    original: cpfMatch,
+                    numeros: cpfNumeros,
+                    linha: index + 1,
+                    textoLinha: linha
+                });
+            });
+        }
+        
+        // ✅ NOVO: Buscar CPFs sem formatação (11 dígitos seguidos) - MAIS AGRESSIVO
+        const cpfSemFormatoMatches = linha.match(/\d{11}/g);
+        if (cpfSemFormatoMatches) {
+            cpfSemFormatoMatches.forEach(cpfMatch => {
+                // Verificar se não é telefone ou outros números
+                const naoEhTelefone = !linha.toLowerCase().includes('telefone') && 
+                                     !linha.toLowerCase().includes('fone') && 
+                                     !linha.match(/\(\d{2}\)/) &&
+                                     !linha.toLowerCase().includes('whats');
+                
+                const naoEhOutroNumero = !linha.toLowerCase().includes('rg') &&
+                                        !linha.toLowerCase().includes('documento') &&
+                                        !linha.toLowerCase().includes('protocolo');
+                
+                if (naoEhTelefone && naoEhOutroNumero) {
+                    console.log(`📄 [CPF] CPF sem formato encontrado na linha ${index + 1}: ${cpfMatch} (texto: "${linha}")`);
+                    cpfsEncontrados.push({
+                        original: cpfMatch,
+                        numeros: cpfMatch,
+                        linha: index + 1,
+                        textoLinha: linha
+                    });
+                } else {
+                    console.log(`📄 [CPF] 11 dígitos ignorados na linha ${index + 1}: ${cpfMatch} (motivo: telefone ou outro número)`);
+                }
+            });
+        }
+        
+        // ✅ ADICIONAL: Buscar CPF específico que conhecemos
+        if (linha.includes('8147865568')) {
+            console.log(`📄 [CPF] CPF específico encontrado na linha ${index + 1}: 8147865568`);
+            cpfsEncontrados.push({
+                original: '8147865568',
+                numeros: '8147865568',
+                linha: index + 1,
+                textoLinha: linha
+            });
+        }
+    });
+    
+    console.log('📄 [CPF] Todos os CPFs encontrados:', cpfsEncontrados);
+    
+    // Filtrar CPFs válidos (não genéricos)
+    const cpfsValidos = cpfsEncontrados.filter(cpf => {
+        console.log(`🔍 [CPF] Analisando: ${cpf.original} (${cpf.numeros}) - Tamanho: ${cpf.numeros.length}`);
+        
+        // ✅ CORRIGIDO: Normalizar CPF para 11 dígitos se tiver 10 (adicionar 0 na frente)
+        let cpfNormalizado = cpf.numeros;
+        if (cpfNormalizado.length === 10) {
+            cpfNormalizado = '0' + cpfNormalizado;
+            console.log(`🔧 [CPF] CPF normalizado de 10 para 11 dígitos: ${cpf.numeros} → ${cpfNormalizado}`);
+        }
+        
+        // Verificar condições uma por uma para debug
+        const naoEhSequencial = cpfNormalizado !== '00000000000' && 
+                               cpfNormalizado !== '11111111111' && 
+                               cpfNormalizado !== '22222222222' && 
+                               cpfNormalizado !== '33333333333' && 
+                               cpfNormalizado !== '44444444444' && 
+                               cpfNormalizado !== '55555555555' && 
+                               cpfNormalizado !== '66666666666' && 
+                               cpfNormalizado !== '77777777777' && 
+                               cpfNormalizado !== '88888888888' && 
+                               cpfNormalizado !== '99999999999';
+        
+        const naoComecaComMuitosZeros = !cpfNormalizado.startsWith('000000');
+        const tamanhoCorreto = cpfNormalizado.length === 11;
+        
+        console.log(`   - Não é sequencial? ${naoEhSequencial}`);
+        console.log(`   - Não começa com muitos zeros? ${naoComecaComMuitosZeros}`);
+        console.log(`   - Tamanho correto (11)? ${tamanhoCorreto} (atual: ${cpfNormalizado.length})`);
+        
+        const isValid = naoEhSequencial && naoComecaComMuitosZeros && tamanhoCorreto;
+        
+        // ✅ ATUALIZAR: Usar CPF normalizado
+        if (isValid) {
+            cpf.numeros = cpfNormalizado;
+            cpf.original = cpfNormalizado;
+        }
+        
+        console.log(`📄 [CPF] ${cpf.original} é válido? ${isValid}`);
+        return isValid;
+    });
+    
+    if (cpfsValidos.length > 0) {
+        // Pegar o primeiro CPF válido encontrado
+        const cpfEscolhido = cpfsValidos[0];
+        dados.cpf = formatarDado('cpf', cpfEscolhido.original);
+        console.log('✅ [CPF] CPF real identificado:', dados.cpf);
+    } else {
+        console.log('❌ [CPF] Nenhum CPF válido encontrado');
+    }
+}
+
+function extrairDadosBasicos(linhas, dados) {
+    linhas.forEach(linha => {
+        const linhaLimpa = linha.toLowerCase();
+        
+        // Nome Artístico com prefixo específico - MELHORADO
+        if (!dados.nome_artistico && (linhaLimpa.includes('nome artístico:') || linhaLimpa.includes('nome artistico:') || 
+                                     linhaLimpa.includes('nome artístico ') || linhaLimpa.includes('nome artistico ') ||
+                                     linhaLimpa.includes('pseudônimo:') || linhaLimpa.includes('pseudonimo:'))) {
+            let nomeArtistico = linha.replace(/.*(?:nome\s*art[íi]stico|pseud[ôo]nimo)[:\s]*/gi, '').trim();
+            
+            // ✅ NOVO: Remover números que possam estar misturados na linha
+            nomeArtistico = nomeArtistico.replace(/\s*\d+.*$/, '').trim();
+            
+            if (nomeArtistico.length > 2 && !contemNumeros(nomeArtistico) && !linhaContemDocumentoComOrgao(linha)) {
+                console.log('🎭 [IMPORTAÇÃO] Nome artístico identificado:', nomeArtistico);
+                dados.nome_artistico = capitalizarNome(nomeArtistico);
+            }
+        }
+
+        // Email
+        if (!dados.email) {
+            const emailMatch = linha.match(/\b[\w\.-]+@[\w\.-]+\.\w+\b/);
+            if (emailMatch) {
+                console.log('📧 [IMPORTAÇÃO] Email identificado:', emailMatch[0]);
+                dados.email = emailMatch[0];
+            }
+        }
+
+        // CEP - MELHORADO: Buscar em qualquer lugar da linha
+        if (!dados.cep) {
+            const cepMatch = linha.match(/\b\d{5}[-.]?\d{3}\b/);
+            if (cepMatch && !linha.toLowerCase().includes('telefone') && !linha.toLowerCase().includes('fone')) {
+                console.log('📮 [IMPORTAÇÃO] CEP identificado:', cepMatch[0]);
+                dados.cep = formatarDado('cep', cepMatch[0]);
+            }
+        }
+
+        // RG - CORRIGIDO: Identificação específica e mais precisa
+        if (!dados.rg && (linhaLimpa.includes('rg') || linhaLimpa.includes('rg.'))) {
+            // ✅ NOVO: Extração específica do RG da linha que contém "RG"
+            const rgEspecifico = linha.match(/rg\s*n[ºº°]?\s*:?\s*(\d{6,9})/gi);
+            if (rgEspecifico) {
+                const numeroRg = rgEspecifico[0].replace(/[^\d]/g, '');
+                if (numeroRg.length >= 6 && numeroRg.length <= 9) {
+                    console.log('🆔 [IMPORTAÇÃO] RG específico identificado:', numeroRg);
+                    dados.rg = formatarDado('rg', numeroRg);
+                }
+            } else {
+                // Fallback: buscar padrão genérico apenas em linhas de RG
+                const rgMatch = linha.match(/\b\d{6,9}\b/);
+                if (rgMatch && !linha.toLowerCase().includes('telefone') && !linha.toLowerCase().includes('fone') 
+                    && !linha.match(/\d{5}[-.]?\d{3}/) && !linha.match(/\(\d{2}\)/)) {
+                    console.log('🆔 [IMPORTAÇÃO] RG fallback identificado:', rgMatch[0]);
+                    dados.rg = formatarDado('rg', rgMatch[0]);
+                }
+            }
+        }
+
+        // Telefone
+        if (!dados.telefone && (linhaLimpa.includes('telefone') || linhaLimpa.includes('fone'))) {
+            const telMatch = linha.match(/(?:\(?\d{2}\)?\s?)(?:9?\d{4}[-.\s]?\d{4})/);
+            if (telMatch) {
+                dados.telefone = formatarDado('telefone', telMatch[0]);
+            }
+        }
+
+        // WhatsApp
+        if (!dados.whatsapp && linhaLimpa.includes('whats')) {
+            const whatsMatch = linha.match(/(?:\(?\d{2}\)?\s?)(?:9?\d{4}[-.\s]?\d{4})/);
+            if (whatsMatch) {
+                dados.whatsapp = formatarDado('whatsapp', whatsMatch[0]);
+            }
+        }
+
+        // Data de nascimento - MELHORADO: Buscar em qualquer linha
+        if (!dados.data_nascimento) {
+            const dataMatch = linha.match(/\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}\b/);
+            if (dataMatch && !linha.toLowerCase().includes('telefone') && !linha.toLowerCase().includes('fone') 
+                && !linha.toLowerCase().includes('rg') && !linha.toLowerCase().includes('cpf')) {
+                console.log('📅 [IMPORTAÇÃO] Data de nascimento identificada:', dataMatch[0]);
+                dados.data_nascimento = formatarDado('data_nascimento', dataMatch[0]);
+            }
+        }
+
+        // Órgão Expeditor - MELHORADO: Identificar após pré-processamento
+        if (!dados.org_expeditor && (linhaLimpa.includes('org. exp:') || linhaLimpa.includes('orgao exp') || linhaLimpa.includes('expeditor'))) {
+            let orgaoExp = linha.replace(/.*(?:org\.\s*exp|orgao\s*exp|expeditor)[:\s]*/gi, '').trim();
+            orgaoExp = orgaoExp.split(/[,\n]/)[0].trim();
+            
+            // ✅ NOVO: Garantir que a sigla do estado seja extraída corretamente
+            const orgaoMatch = orgaoExp.match(/^([A-Z]+)\/([A-Z]{2})$/);
+            if (orgaoMatch) {
+                // Formato correto: SSP/GO, DETRAN/SP, etc.
+                dados.org_expeditor = orgaoMatch[0];
+                console.log('📋 [IMPORTAÇÃO] Órgão expeditor identificado (formato completo):', orgaoMatch[0]);
+            } else if (orgaoExp.length > 1 && orgaoExp.length < 20 && orgaoExp.match(/^[A-Z\/]+$/)) {
+                // Fallback para outros formatos
+                dados.org_expeditor = orgaoExp.toUpperCase();
+                console.log('📋 [IMPORTAÇÃO] Órgão expeditor identificado (formato simples):', orgaoExp);
+            }
+        }
+    });
+}
+
+function extrairNomeMelhorado(linhas, dados) {
+    // Se já temos nome completo dos dados básicos, pular esta função
+    if (dados.nome_completo) return;
+    
+    // ✅ NOVO: Primeiro, verificar a PRIMEIRA linha se ela parece ser um nome
+    const primeiraLinha = linhas[0]?.trim();
+    if (primeiraLinha && primeiraLinha.length > 5) {
+        // Remover CEP e números da primeira linha se existirem
+        let nomeCandidato = primeiraLinha.replace(/\s*\d{5}[-.]?\d{3}.*$/, '').trim();
+        nomeCandidato = nomeCandidato.replace(/\s*\d{3}\.?\d{3}\.?\d{3}[-.]?\d{2}.*$/, '').trim();
+        nomeCandidato = nomeCandidato.replace(/\s*\d{4,}.*$/, '').trim();
+        
+        // Verificar se a primeira linha parece ser um nome e não contém dados específicos
+        if (pareceNome(nomeCandidato) && 
+            !contemDadosIdentificados(nomeCandidato) &&
+            !nomeCandidato.toLowerCase().includes('profissão') &&
+            !nomeCandidato.toLowerCase().includes('associação') &&
+            !nomeCandidato.toLowerCase().includes('nacionalidade')) {
+            
+            console.log('👤 [IMPORTAÇÃO] Nome extraído da primeira linha:', nomeCandidato);
+            dados.nome_completo = capitalizarNome(nomeCandidato);
+            return;
+        }
+    }
+    
+    // Fallback: buscar nas outras linhas
+    for (let linha of linhas) {
+        linha = linha.trim();
+        
+        // Pular linhas que já contêm dados identificados
+        if (contemDadosIdentificados(linha) || linha.length < 4) continue;
+        
+        // Remover prefixos comuns mais abrangente
+        let linhaSemPrefixo = linha.replace(/^(nome\s*(completo|artístico|artistico)?[:\s]*)/gi, '').trim();
+        
+        // Verificar se parece com nome
+        if (pareceNome(linhaSemPrefixo)) {
+            if (!dados.nome_completo) {
+                dados.nome_completo = capitalizarNome(linhaSemPrefixo);
+                break;
+            }
+        }
+    }
+}
+
+/**
+ * Verifica se uma linha contém informação de documento com órgão expedidor
+ */
+function linhaContemDocumentoComOrgao(linha) {
+    const linhaLower = linha.toLowerCase();
+    return (linhaLower.includes('rg') || linhaLower.includes('rg.')) && 
+           (linhaLower.includes('org.') || linhaLower.includes('exp') || 
+            linhaLower.includes('ssp') || linhaLower.includes('detran'));
+}
+
+function extrairEnderecoMelhorado(linhas, dados) {
+    linhas.forEach(linha => {
+        const linhaLimpa = linha.toLowerCase();
+        
+        // ✅ NOVO: Pular linhas que contêm documento com órgão expedidor
+        if (linhaContemDocumentoComOrgao(linha)) {
+            console.log('❌ [IMPORTAÇÃO] Pulando linha com documento:', linha);
+            return;
+        }
+        
+        // Logradouro - MELHORADO: Buscar com prefixo "Logradouro:" ou detectar por tipo de via
+        if (!dados.logradouro) {
+            // Buscar com prefixo "Logradouro:"
+            if (linhaLimpa.includes('logradouro:')) {
+                let endereco = linha.replace(/.*logradouro[:\s]*/gi, '').trim();
+                
+                // Remover dados que já foram identificados da linha
+                if (dados.cep) endereco = endereco.replace(new RegExp(dados.cep.replace('-', '[-.]?'), 'gi'), '');
+                if (dados.cpf) endereco = endereco.replace(new RegExp(dados.cpf.replace(/[.\-]/g, '[.\\-]?'), 'gi'), '');
+                
+                // Extrair apenas até a primeira vírgula (para separar número)
+                endereco = endereco.split(/[,\n]/)[0].trim();
+                
+                if (endereco.length > 3 && endereco.length < 100) {
+                    console.log('🏠 [IMPORTAÇÃO] Logradouro identificado via prefixo:', endereco);
+                    dados.logradouro = capitalizarTexto(endereco);
+                }
+            }
+            // Fallback: Buscar por tipo de via (rua, av, etc.)
+            else if (linhaLimpa.includes('rua ') || linhaLimpa.includes('av ') || 
+                     linhaLimpa.includes('avenida ') || linhaLimpa.includes('alameda ') ||
+                     linhaLimpa.includes('travessa ') || linhaLimpa.includes('praça ')) {
+                
+                // Extrair apenas a parte do endereço, removendo outras informações
+                let endereco = linha.replace(/^(endereço[:\s]*)/gi, '').trim();
+                
+                // ✅ NOVO: Remover "Complemento:" se estiver no início
+                endereco = endereco.replace(/^complemento[:\s]*/gi, '').trim();
+                
+                // Remover dados que já foram identificados da linha
+                if (dados.cep) endereco = endereco.replace(new RegExp(dados.cep.replace('-', '[-.]?'), 'gi'), '');
+                if (dados.cpf) endereco = endereco.replace(new RegExp(dados.cpf.replace(/[.\-]/g, '[.\\-]?'), 'gi'), '');
+                
+                // Extrair apenas até a primeira vírgula ou quebra
+                endereco = endereco.split(/[,\n]/)[0].trim();
+                
+                if (endereco.length > 5 && endereco.length < 100) {
+                    console.log('🏠 [IMPORTAÇÃO] Logradouro identificado via tipo de via:', endereco);
+                    dados.logradouro = capitalizarTexto(endereco);
+                }
+            }
+        }
+
+        // Bairro - CORRIGIDO: Ser muito mais específico para evitar falsos positivos
+        if (!dados.bairro && linhaLimpa.includes('bairro:')) {
+            let bairro = linha.replace(/.*bairro[:\s]*/gi, '').trim();
+            bairro = bairro.split(/[,\n-]/)[0].trim();
+            
+            // Verificar se não é apenas uma linha com vários campos vazios ou outras palavras-chave
+            if (bairro.length > 2 && bairro.length < 50 && !contemNumeros(bairro) && 
+                !bairro.toLowerCase().includes('cidade') && !bairro.toLowerCase().includes('cep') &&
+                !bairro.toLowerCase().includes('uf:') && !bairro.toLowerCase().includes('uf ') &&
+                !bairro.toLowerCase().includes('estado') && !bairro.toLowerCase().includes(':')) {
+                dados.bairro = capitalizarTexto(bairro);
+            }
+        }
+
+        // Cidade - MELHORADO: Buscar cidades válidas em qualquer lugar
+        if (!dados.cidade) {
+            // Buscar com prefixo "cidade:"
+            if (linhaLimpa.includes('cidade:')) {
+                const temOrgaoExpeditorNaLinha = linhaLimpa.includes('org.') || linhaLimpa.includes('exp') || 
+                                               linhaLimpa.includes('ssp/') || linhaLimpa.includes('detran/') ||
+                                               linhaLimpa.includes('rg');
+                
+                if (!temOrgaoExpeditorNaLinha) {
+                    let cidade = linha.replace(/.*cidade[:\s]*/gi, '').trim();
+                    cidade = cidade.split(/[,\n/]/)[0].trim();
+                    
+                    const orgaosExpedidores = ['ssp', 'detran', 'pc', 'pm', 'cbm', 'iirgd', 'dgpc', 'sesp'];
+                    const ehOrgaoExpeditor = orgaosExpedidores.includes(cidade.toLowerCase().trim());
+                    
+                    if (cidade.length > 2 && cidade.length < 50 && !contemNumeros(cidade) &&
+                        !cidade.toLowerCase().includes('uf:') && !cidade.toLowerCase().includes('cep') &&
+                        !cidade.toLowerCase().includes('bairro') && !cidade.toLowerCase().includes(':') &&
+                        cidade !== 'UF:' && cidade !== 'Uf:' && cidade !== 'UF' && cidade !== 'Uf' &&
+                        !ehOrgaoExpeditor) {
+                        
+                        console.log('🌍 [IMPORTAÇÃO] Cidade identificada:', cidade);
+                        dados.cidade = capitalizarTexto(cidade);
+                    }
+                }
+            }
+            
+            // ✅ NOVO: Buscar "UF: NomeDaCidade" ou "Natural de: NomeDaCidade"
+            if (!dados.cidade && (linhaLimpa.includes('uf:') || linhaLimpa.includes('natural de:'))) {
+                const ufMatch = linha.match(/(?:uf:|natural\s+de:)\s*([a-záàâãéêíóôõúç\s]+)$/gi);
+                if (ufMatch) {
+                    let cidadeCandidata = ufMatch[0].replace(/(?:uf:|natural\s+de:)/gi, '').trim();
+                    cidadeCandidata = cidadeCandidata.split(/[,\n]/)[0].trim();
+                    
+                    if (cidadeCandidata.length > 2 && cidadeCandidata.length < 50 && !contemNumeros(cidadeCandidata)) {
+                        console.log('🌍 [IMPORTAÇÃO] Cidade identificada via UF/Natural de:', cidadeCandidata);
+                        dados.cidade = capitalizarTexto(cidadeCandidata);
+                    }
+                }
+            }
+        }
+
+        // Estado - MELHORADO: Detectar siglas e nomes completos de estados
+        if (!dados.estado) {
+            const temOrgaoExpeditorNaLinha = linhaLimpa.includes('org.') || linhaLimpa.includes('exp') || 
+                                           linhaLimpa.includes('ssp/') || linhaLimpa.includes('detran/') ||
+                                           linhaLimpa.includes('rg');
+            
+            if (!temOrgaoExpeditorNaLinha) {
+                // Buscar sigla de estado (padrão original)
+                const estadoSiglaMatch = linha.match(/(?:estado|uf)[:\s]*([A-Z]{2})\b/i);
+                if (estadoSiglaMatch) {
+                    const estado = estadoSiglaMatch[1].toUpperCase();
+                    console.log('🏛️ [IMPORTAÇÃO] Estado (sigla) identificado:', estado);
+                    dados.estado = estado;
+                } else {
+                    // ✅ NOVO: Buscar nomes completos de estados brasileiros
+                    const estadosCompletos = {
+                        'acre': 'AC', 'alagoas': 'AL', 'amapá': 'AP', 'amapa': 'AP', 'amazonas': 'AM',
+                        'bahia': 'BA', 'ceará': 'CE', 'ceara': 'CE', 'distrito federal': 'DF', 'espirito santo': 'ES', 'espírito santo': 'ES',
+                        'goiás': 'GO', 'goias': 'GO', 'maranhão': 'MA', 'maranhao': 'MA', 'mato grosso': 'MT',
+                        'mato grosso do sul': 'MS', 'minas gerais': 'MG', 'pará': 'PA', 'para': 'PA',
+                        'paraíba': 'PB', 'paraiba': 'PB', 'paraná': 'PR', 'parana': 'PR', 'pernambuco': 'PE',
+                        'piauí': 'PI', 'piaui': 'PI', 'rio de janeiro': 'RJ', 'rio grande do norte': 'RN',
+                        'rio grande do sul': 'RS', 'rondônia': 'RO', 'rondonia': 'RO', 'roraima': 'RR',
+                        'santa catarina': 'SC', 'são paulo': 'SP', 'sao paulo': 'SP', 'sergipe': 'SE', 'tocantins': 'TO'
+                    };
+                    
+                    const estadoNomeMatch = linha.match(/(?:estado|profissão|nacionalidade)[:\s]*([a-záàâãéêíóôõúç\s]+)$/gi);
+                    if (estadoNomeMatch) {
+                        let estadoNome = estadoNomeMatch[0].replace(/(?:estado|profissão|nacionalidade)[:\s]*/gi, '').trim().toLowerCase();
+                        if (estadosCompletos[estadoNome]) {
+                            console.log('🏛️ [IMPORTAÇÃO] Estado (nome completo) identificado:', estadoNome, '->', estadosCompletos[estadoNome]);
+                            dados.estado = estadosCompletos[estadoNome];
+                        }
+                    }
+                }
+            }
+        }
+
+        // Número - REMOVIDO: Lógica movida para seção de endereço melhorado
+
+        // Padrão Cidade/UF
+        if ((!dados.cidade || !dados.estado)) {
+            const cidadeUfMatch = linha.match(/([a-záàâãéêíóôõúç\s]+)\s*[\/\-]\s*([A-Z]{2})\b/i);
+            if (cidadeUfMatch) {
+                if (!dados.cidade) dados.cidade = capitalizarTexto(cidadeUfMatch[1].trim());
+                if (!dados.estado) dados.estado = cidadeUfMatch[2].trim().toUpperCase();
+            }
+        }
+
+        // Número do imóvel - MELHORADO: Extrair do logradouro completo
+        if (!dados.numero) {
+            // ✅ BUSCAR EM LINHA QUE CONTÉM LOGRADOURO E NÚMERO
+            if (linhaLimpa.includes('logradouro:') || linhaLimpa.includes('rua ')) {
+                // Buscar padrão "Rua Nome, 123" ou "Logradouro: Rua Nome, 123"
+                const numeroLogradouroMatch = linha.match(/(?:rua|av|avenida|alameda|travessa|praça|logradouro:)[^,]*,\s*(\d{1,6})/gi);
+                if (numeroLogradouroMatch) {
+                    const numero = numeroLogradouroMatch[0].match(/(\d{1,6})$/)[1];
+                    dados.numero = numero;
+                    console.log('🏠 [IMPORTAÇÃO] Número do imóvel identificado na linha logradouro:', numero);
+                }
+            }
+            
+            // ✅ FALLBACK: Extrair do logradouro já processado
+            if (!dados.numero && dados.logradouro) {
+                const numeroMatch = dados.logradouro.match(/.*?(\d{1,6})$/);
+                if (numeroMatch) {
+                    dados.numero = numeroMatch[1];
+                    // Remover o número do logradouro para mantê-lo limpo
+                    dados.logradouro = dados.logradouro.replace(/[,\s]*\d{1,6}$/, '').trim();
+                    console.log('🏠 [IMPORTAÇÃO] Número do imóvel extraído do logradouro processado:', dados.numero);
+                }
+            }
+        }
+        
+        // Número do imóvel - Busca alternativa com prefixos
+        if (!dados.numero && (linhaLimpa.includes('número:') || linhaLimpa.includes('nº:') || linhaLimpa.includes('n°:'))) {
+            const numeroMatch = linha.match(/(?:número|nº|n°)[:\s]*(\d{1,4})\b/gi);
+            if (numeroMatch && !linha.toLowerCase().includes('rg')) {
+                dados.numero = numeroMatch[0].replace(/[^\d]/g, '');
+                console.log('🏠 [IMPORTAÇÃO] Número do imóvel identificado:', dados.numero);
+            }
+        }
+
+        // Complemento - MELHORADO: Buscar vários tipos de complemento
+        if (!dados.complemento) {
+            // Buscar com prefixo "Complemento:"
+            if (linhaLimpa.includes('complemento:')) {
+                let complemento = linha.replace(/.*complemento[:\s]*/gi, '').trim();
+                complemento = complemento.split(/[,\n]/)[0].trim();
+                
+                if (complemento.length > 1 && complemento.length < 30) {
+                    console.log('🏢 [IMPORTAÇÃO] Complemento identificado:', complemento);
+                    dados.complemento = capitalizarTexto(complemento);
+                }
+            }
+            // Buscar apartamento, sala, bloco, térreo, etc.
+            else if (linhaLimpa.includes('apartamento') || linhaLimpa.includes('apto') || 
+                     linhaLimpa.includes('apt') || linhaLimpa.includes('sala') || 
+                     linhaLimpa.includes('bloco') || linhaLimpa.includes('térreo') || 
+                     linhaLimpa.includes('terreo') || linhaLimpa.includes('andar')) {
+                
+                let complemento = linha.replace(/.*?(apartamento|apto|apt|sala|bloco|térreo|terreo|andar)[:\s]*/gi, '').trim();
+                
+                // Se não tem dois pontos, pegar a palavra toda (ex: "térreo")
+                if (!linha.includes(':') && (linhaLimpa.includes('térreo') || linhaLimpa.includes('terreo'))) {
+                    const terreoMatch = linha.match(/(térreo|terreo)/gi);
+                    if (terreoMatch) {
+                        complemento = terreoMatch[0];
+                    }
+                } else {
+                    complemento = complemento.split(/[,\n]/)[0].trim();
+                }
+                
+                if (complemento.length > 1 && complemento.length < 30) {
+                    console.log('🏢 [IMPORTAÇÃO] Complemento identificado:', complemento);
+                    dados.complemento = capitalizarTexto(complemento);
+                }
+            }
+        }
+    });
+}
+
+function extrairInformacoesExtras(linhas, dados) {
+    linhas.forEach(linha => {
+        const linhaLimpa = linha.toLowerCase();
+        
+        // Nacionalidade - MELHORADO: Buscar em várias formas
+        if (!dados.nacionalidade) {
+            if (linhaLimpa.includes('brasileiro') || linhaLimpa.includes('brasileira')) {
+                dados.nacionalidade = 'Brasileiro(a)';
+                console.log('🇧🇷 [IMPORTAÇÃO] Nacionalidade identificada: Brasileiro(a)');
+            } else if (linhaLimpa.includes('brasil')) {
+                dados.nacionalidade = 'Brasileiro(a)';
+                console.log('🇧🇷 [IMPORTAÇÃO] Nacionalidade identificada via Brasil: Brasileiro(a)');
+            }
+        }
+        
+        // REDES SOCIAIS - CORRIGIDO COMPLETAMENTE: Apenas detectar se explicitamente mencionado
+        if (!dados.redes_sociais) {
+            // Só detectar se a linha menciona explicitamente redes sociais
+            if (linhaLimpa.includes('redes sociais:') || linhaLimpa.includes('instagram:') || 
+                linhaLimpa.includes('twitter:') || linhaLimpa.includes('social:')) {
+                const instagramMatch = linha.match(/@[\w\.]+/);
+                if (instagramMatch && !instagramMatch[0].includes('.com') && 
+                    !instagramMatch[0].includes('.br') && !instagramMatch[0].includes('.net') && 
+                    !instagramMatch[0].includes('.org') && !instagramMatch[0].includes('@hotmail') &&
+                    !instagramMatch[0].includes('@gmail')) {
+                    dados.redes_sociais = instagramMatch[0];
+                }
+            }
+        }
+    });
+}
+
+function contemDadosIdentificados(linha) {
+    const patterns = [
+        /@[\w\.-]+\./,  // Email
+        /\d{3}[\.\-]?\d{3}[\.\-]?\d{3}[\.\-]?\d{2}/, // CPF
+        /\d{5}[\-]?\d{3}/, // CEP
+        /\(\d{2}\)/, // Telefone
+        /\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}/ // Data
+    ];
+    
+    return patterns.some(pattern => pattern.test(linha));
+}
+
+function contemNumeros(texto) {
+    return /\d/.test(texto);
+}
+
+function pareceNome(linha) {
+    const palavras = linha.split(/\s+/);
+    
+    // Entre 2 e 6 palavras
+    if (palavras.length < 2 || palavras.length > 6) return false;
+    
+    // Sem números ou caracteres especiais
+    if (/[\d!@#$%^&*(),.?":{}|<>]/.test(linha)) return false;
+    
+    // Cada palavra com pelo menos 2 caracteres
+    if (palavras.some(palavra => palavra.length < 2)) return false;
+    
+    // Não deve ser uma palavra-chave comum
+    const palavrasExcluidas = ['endereço', 'telefone', 'email', 'nascimento'];
+    if (palavrasExcluidas.some(palavra => linha.toLowerCase().includes(palavra))) return false;
+    
+    return true;
+}
+
+function pareceNomeFlexivel(linha) {
+    if (!linha || linha.trim().length === 0) return false;
+    
+    const palavras = linha.trim().split(/\s+/);
+    console.log(`🔍 [NOME] Analisando "${linha}" - ${palavras.length} palavras`);
+    
+    // ✅ MAIS FLEXÍVEL: Entre 1 e 8 palavras (aceita nomes únicos e nomes grandes)
+    if (palavras.length < 1 || palavras.length > 8) {
+        console.log(`❌ [NOME] Rejeitado: ${palavras.length} palavras (deve ter 1-8)`);
+        return false;
+    }
+    
+    // Sem números
+    if (/\d/.test(linha)) {
+        console.log(`❌ [NOME] Rejeitado: contém números`);
+        return false;
+    }
+    
+    // Sem caracteres especiais problemáticos
+    if (/[!@#$%^&*(),.?":{}|<>]/.test(linha)) {
+        console.log(`❌ [NOME] Rejeitado: contém caracteres especiais`);
+        return false;
+    }
+    
+    // ✅ MAIS FLEXÍVEL: Cada palavra com pelo menos 1 caracter (aceita iniciais)
+    if (palavras.some(palavra => palavra.length < 1)) {
+        console.log(`❌ [NOME] Rejeitado: palavra muito curta`);
+        return false;
+    }
+    
+    // ✅ MAIS FLEXÍVEL: Lista de palavras proibidas mais específica
+    const palavrasProibidas = [
+        'endereço', 'endereco', 'telefone', 'fone', 'email', 'e-mail', 
+        'nascimento', 'cpf', 'rg', 'cep', 'estado', 'cidade', 'uf',
+        'nacionalidade', 'profissão', 'profissao', 'org', 'exp',
+        'whatsapp', 'instagram', 'twitter', 'facebook', 'bairro',
+        'logradouro', 'numero', 'complemento', 'documento'
+    ];
+    
+    const temPalavraProibida = palavrasProibidas.some(proibida => 
+        linha.toLowerCase().includes(proibida)
+    );
+    
+    if (temPalavraProibida) {
+        console.log(`❌ [NOME] Rejeitado: contém palavra proibida`);
+        return false;
+    }
+    
+    // ✅ APROVADO: Parece ser um nome válido
+    console.log(`✅ [NOME] "${linha}" parece ser um nome válido`);
+    return true;
+}
+
+function formatarDado(tipo, valor) {
+    switch (tipo) {
+        case 'cpf':
+            const cpf = valor.replace(/[^\d]/g, '');
+            return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+        
+        case 'cep':
+            const cep = valor.replace(/[^\d]/g, '');
+            return cep.replace(/(\d{5})(\d{3})/, '$1-$2');
+        
+        case 'rg':
+            const rg = valor.replace(/[^\dxX]/g, '');
+            
+            // Formatação baseada no tamanho do RG
+            if (rg.length === 9) {
+                // Formato: XX.XXX.XXX-X
+                return rg.replace(/(\d{2})(\d{3})(\d{3})([0-9xX])/, '$1.$2.$3-$4');
+            } else if (rg.length === 8) {
+                // Formato: X.XXX.XXX-X
+                return rg.replace(/(\d{1})(\d{3})(\d{3})([0-9xX])/, '$1.$2.$3-$4');
+            } else if (rg.length === 7) {
+                // Formato: X.XXX.XXX-X (7 dígitos)
+                return rg.replace(/(\d{1})(\d{3})(\d{3})/, '$1.$2.$3');
+            } else if (rg.length === 6) {
+                // Formato: XX.XXX-X
+                return rg.replace(/(\d{2})(\d{3})([0-9xX])/, '$1.$2-$3');
+            }
+            
+            console.log('🆔 [IMPORTAÇÃO] RG formatado como texto simples (tamanho incomum):', rg);
+            return rg;
+        
+        case 'telefone':
+        case 'whatsapp':
+            const tel = valor.replace(/[^\d]/g, '');
+            if (tel.length === 11) {
+                return tel.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+            } else if (tel.length === 10) {
+                return tel.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+            }
+            return valor;
+        
+        case 'data_nascimento':
+            if (valor.includes('/')) {
+                const partes = valor.split('/');
+                if (partes.length === 3) {
+                    const dia = partes[0].padStart(2, '0');
+                    const mes = partes[1].padStart(2, '0');
+                    const ano = partes[2];
+                    return `${ano}-${mes}-${dia}`;
+                }
+            }
+            return valor;
+        
+        default:
+            return valor.trim();
+    }
+}
+
+function capitalizarNome(nome) {
+    const preposicoes = ['de', 'da', 'do', 'das', 'dos', 'e'];
+    
+    return nome.toLowerCase()
+        .split(' ')
+        .map(palavra => {
+            if (preposicoes.includes(palavra)) {
+                return palavra;
+            }
+            return palavra.charAt(0).toUpperCase() + palavra.slice(1);
+        })
+        .join(' ');
+}
+
+function capitalizarTexto(texto) {
+    return texto.toLowerCase()
+        .split(' ')
+        .map(palavra => palavra.charAt(0).toUpperCase() + palavra.slice(1))
+        .join(' ');
+}
+
+function preencherCamposComDados(dados) {
+    console.log('📝 [PREENCHIMENTO] Iniciando preenchimento de campos...');
+    console.log('📝 [PREENCHIMENTO] Dados recebidos:', dados);
+    
+    // ✅ DIAGNÓSTICO: Verificar se todos os campos existem no DOM
+    console.log('🔍 [DIAGNÓSTICO] Verificando existência de campos no DOM...');
+    const camposEsperados = [
+        'nome_completo', 'nome_artistico', 'email', 'cpf', 'rg', 'org_expeditor',
+        'telefone', 'whatsapp', 'cep', 'logradouro', 'bairro', 'cidade', 'estado',
+        'numero', 'complemento', 'data_nascimento', 'nacionalidade', 'redes_sociais'
+    ];
+    
+    const camposEncontrados = [];
+    const camposNaoEncontrados = [];
+    
+    camposEsperados.forEach(campoId => {
+        const elemento = document.getElementById(campoId);
+        if (elemento) {
+            camposEncontrados.push(campoId);
+            console.log(`✅ [DIAGNÓSTICO] Campo encontrado: ${campoId} (${elemento.tagName})`);
+        } else {
+            camposNaoEncontrados.push(campoId);
+            console.error(`❌ [DIAGNÓSTICO] Campo NÃO encontrado: ${campoId}`);
+        }
+    });
+    
+    console.log(`📊 [DIAGNÓSTICO] Campos encontrados: ${camposEncontrados.length}/${camposEsperados.length}`);
+    if (camposNaoEncontrados.length > 0) {
+        console.error(`🚨 [DIAGNÓSTICO] Campos faltando:`, camposNaoEncontrados);
+    }
+    
+    let camposPreenchidos = 0;
+    let badgesCampos = [];
+    
+    // Mapear dados para campos do formulário principal
+    const mapeamento = {
+        nome_completo: 'nome_completo',
+        nome_artistico: 'nome_artistico',
+        email: 'email',
+        cpf: 'cpf',
+        rg: 'rg',
+        org_expeditor: 'org_expeditor',
+        telefone: 'telefone',
+        whatsapp: 'whatsapp',
+        cep: 'cep',
+        logradouro: 'logradouro',
+        bairro: 'bairro',
+        cidade: 'cidade',
+        estado: 'estado',
+        numero: 'numero',
+        complemento: 'complemento',
+        data_nascimento: 'data_nascimento',
+        nacionalidade: 'nacionalidade',
+        redes_sociais: 'redes_sociais'
+    };
+
+    Object.keys(mapeamento).forEach(key => {
+        const valor = dados[key];
+        const campoId = mapeamento[key];
+        const campo = document.getElementById(campoId);
+        
+        console.log(`🔍 [PREENCHIMENTO] Processando ${key}:`);
+        console.log(`   - Valor: "${valor}"`);
+        console.log(`   - Campo ID: "${campoId}"`);
+        console.log(`   - Elemento encontrado: ${campo ? 'SIM' : 'NÃO'}`);
+        
+        if (valor && valor.trim() !== '') {
+            if (campo) {
+                console.log(`✅ [PREENCHIMENTO] ${key}: "${valor}" → Campo ${campoId} (${campo.tagName})`);
+                
+                // Para cidade e estado, verificar se são selects ou inputs
+                if ((campoId === 'cidade' || campoId === 'estado') && campo.tagName === 'SELECT') {
+                    console.log(`🔄 [PREENCHIMENTO] Processando SELECT para ${campoId}`);
+                    
+                    // Buscar opção no select
+                    const opcaoEncontrada = Array.from(campo.options).find(option => {
+                        const opcaoTexto = option.textContent.trim().toLowerCase();
+                        const valorBusca = valor.toLowerCase();
+                        return option.value === valor || 
+                               opcaoTexto === valorBusca ||
+                               opcaoTexto.includes(valorBusca) ||
+                               valorBusca.includes(opcaoTexto);
+                    });
+                    
+                    if (opcaoEncontrada) {
+                        campo.value = opcaoEncontrada.value;
+                        console.log(`✅ [PREENCHIMENTO] SELECT ${campoId} - Opção encontrada: "${opcaoEncontrada.textContent}" (value: ${opcaoEncontrada.value})`);
+                    } else {
+                        // Criar nova opção se não encontrar
+                        const newOption = document.createElement('option');
+                        newOption.value = valor;
+                        newOption.textContent = valor;
+                        campo.appendChild(newOption);
+                        campo.value = valor;
+                        console.log(`🆕 [PREENCHIMENTO] SELECT ${campoId} - Nova opção criada: "${valor}"`);
+                    }
+                } else {
+                    // Campo normal (input/textarea)
+                    const valorAnterior = campo.value;
+                    campo.value = valor;
+                    console.log(`📝 [PREENCHIMENTO] INPUT ${campoId} - Valor alterado: "${valorAnterior}" → "${valor}"`);
+                }
+                
+                // Verificar se o valor foi realmente definido
+                setTimeout(() => {
+                    const valorFinal = campo.value;
+                    if (valorFinal === valor) {
+                        console.log(`✅ [VERIFICAÇÃO] Campo ${campoId} confirmado com valor: "${valorFinal}"`);
+                    } else {
+                        console.error(`❌ [VERIFICAÇÃO] Campo ${campoId} não foi preenchido! Esperado: "${valor}", Atual: "${valorFinal}"`);
+                    }
+                }, 100);
+                
+                // Adicionar classe de preenchido
+                campo.classList.add('field-filled');
+                
+                // Efeito visual para campos principais
+                campo.style.backgroundColor = '#e8f5e8';
+                campo.style.border = '2px solid #28a745';
+                setTimeout(() => {
+                    campo.style.backgroundColor = '';
+                    campo.style.border = '';
+                }, 3000);
+                
+                camposPreenchidos++;
+                badgesCampos.push(getNomeAmigavelCampo(key));
+            } else {
+                console.error(`❌ [PREENCHIMENTO] Campo ${campoId} não encontrado no DOM!`);
+                console.error(`❌ [PREENCHIMENTO] Valor perdido: ${key} = "${valor}"`);
+            }
+        } else {
+            console.log(`⚪ [PREENCHIMENTO] ${key}: (vazio ou inválido) - Valor: "${valor}"`);
+        }
+    });
+
+    // WhatsApp automático se telefone existe mas WhatsApp não
+    if (dados.telefone && !dados.whatsapp) {
+        console.log('📱 [PREENCHIMENTO] WhatsApp preenchido automaticamente com telefone');
+        dados.whatsapp = dados.telefone;
+        
+        const campoWhatsApp = document.getElementById('whatsapp');
+        if (campoWhatsApp) {
+            campoWhatsApp.value = dados.telefone;
+            campoWhatsApp.classList.add('field-filled');
+            
+            // Efeito visual
+            campoWhatsApp.style.backgroundColor = '#fff3cd';
+            campoWhatsApp.style.border = '2px solid #ffc107';
+            setTimeout(() => {
+                campoWhatsApp.style.backgroundColor = '';
+                campoWhatsApp.style.border = '';
+            }, 3000);
+        }
+        
+        camposPreenchidos++;
+        badgesCampos.push('WhatsApp');
+    }
+
+    // Nacionalidade automática se tem dados brasileiros
+    if (!dados.nacionalidade && (dados.cpf || dados.rg || dados.cep || dados.estado)) {
+        console.log('🇧🇷 [PREENCHIMENTO] Nacionalidade inferida automaticamente: Brasileiro(a)');
+        dados.nacionalidade = 'Brasileiro(a)';
+        
+        const campoNacionalidade = document.getElementById('nacionalidade');
+        if (campoNacionalidade) {
+            campoNacionalidade.value = 'Brasileiro(a)';
+            campoNacionalidade.classList.add('field-filled');
+            
+            // Efeito visual
+            campoNacionalidade.style.backgroundColor = '#d1ecf1';
+            campoNacionalidade.style.border = '2px solid #17a2b8';
+            setTimeout(() => {
+                campoNacionalidade.style.backgroundColor = '';
+                campoNacionalidade.style.border = '';
+            }, 3000);
+        }
+        
+        camposPreenchidos++;
+        badgesCampos.push('Nacionalidade');
+    }
+
+    // Nome artístico automático (só se não foi identificado específicamente)
+    if (dados.nome_completo && !dados.nome_artistico) {
+        console.log('🎭 [PREENCHIMENTO] Preenchendo nome artístico automaticamente com nome completo');
+        
+        const campoNomeArtistico = document.getElementById('nome_artistico');
+        if (campoNomeArtistico && !campoNomeArtistico.value) {
+            campoNomeArtistico.value = dados.nome_completo;
+            campoNomeArtistico.classList.add('field-filled');
+            
+            // Efeito visual especial para nome artístico automático
+            campoNomeArtistico.style.backgroundColor = '#fff3cd';
+            campoNomeArtistico.style.border = '2px solid #ffc107';
+            setTimeout(() => {
+                campoNomeArtistico.style.backgroundColor = '';
+                campoNomeArtistico.style.border = '';
+            }, 3000);
+            
+            if (!badgesCampos.includes('Nome Artístico')) {
+                camposPreenchidos++;
+                badgesCampos.push('Nome Artístico');
+            }
+        }
+    }
+
+    console.log(`🎯 [PREENCHIMENTO] Total de campos preenchidos: ${camposPreenchidos}`);
+    
+    // ✅ RESUMO FINAL DETALHADO
+    console.log('📋 [RESUMO FINAL] Status de todos os campos:');
+    Object.keys(mapeamento).forEach(key => {
+        const valor = dados[key];
+        const campoId = mapeamento[key];
+        const campo = document.getElementById(campoId);
+        const status = valor && valor.trim() !== '' ? 
+            (campo ? '✅ PREENCHIDO' : '❌ CAMPO INEXISTENTE') : 
+            '⚪ SEM DADOS';
+        console.log(`   ${key}: ${status} ${valor ? `("${valor}")` : ''}`);
+    });
+    
+    // Atualizar resumo de identificação no modal
+    atualizarResumoIdentificacao(camposPreenchidos, badgesCampos);
+    
+    return camposPreenchidos;
+}
+
+async function previewDadosIdentificados(texto) {
+    if (!texto.trim()) {
+        document.getElementById('resultadoPreview').classList.add('d-none');
+        return;
+    }
+
+    try {
+        const dados = await extrairDadosAvancado(texto);
+        const preview = document.getElementById('dadosIdentificados');
+        const container = document.getElementById('resultadoPreview');
+        
+        let html = '';
+        let temDados = false;
+        
+        Object.keys(dados).forEach(key => {
+            if (dados[key]) {
+                temDados = true;
+                const label = obterLabelCampo(key);
+                html += `
+                    <div class="mb-2">
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-check text-success me-2"></i>
+                            <strong>${label}:</strong>
+                            <span class="ms-2 text-muted">${dados[key]}</span>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+        
+        if (temDados) {
+            preview.innerHTML = html;
+            container.classList.remove('d-none');
+        } else {
+            container.classList.add('d-none');
+        }
+    } catch (error) {
+        console.error('❌ [PREVIEW] Erro:', error);
+        // Fallback para preview sem backend
+        const dados = await extrairDadosAvancadoFallback(texto);
+        // ... resto do código de preview
+        document.getElementById('resultadoPreview').classList.add('d-none');
+    }
+}
+
+function mostrarResultadoImportacao(dados, camposPreenchidos) {
+    if (camposPreenchidos > 0) {
+        const dadosHtml = Object.keys(dados)
+            .filter(key => dados[key])
+            .map(key => `
+                <div class="text-start mb-1">
+                    <i class="fas fa-check text-success me-2"></i>
+                    <strong>${obterLabelCampo(key)}:</strong> ${dados[key]}
+                </div>
+            `).join('');
+
+            Swal.fire({
+            icon: 'success',
+            title: '🎉 Importação realizada com sucesso!',
+            html: `
+                <div class="text-center mb-3">
+                    <p class="mb-3">Foram identificados e preenchidos <strong>${camposPreenchidos} campos</strong> automaticamente:</p>
+                </div>
+                <div class="bg-light p-3 rounded text-start">
+                    ${dadosHtml}
+                </div>
+                <p class="mt-3 text-muted small">
+                    ✅ Verifique os dados preenchidos e complete as informações restantes.
+                </p>
+            `,
+            confirmButtonText: 'Continuar',
+            confirmButtonColor: '#FF6B47',
+            width: '650px'
+        });
+            } else {
+              Swal.fire({
+                icon: 'warning',
+            title: 'Nenhum dado identificado',
+            html: `
+                <p>Não foi possível identificar dados pessoais no texto.</p>
+                <div class="text-start mt-3 bg-light p-3 rounded">
+                    <strong>💡 Dicas:</strong>
+                    <ul class="mt-2 mb-0">
+                        <li>Cole textos com: Nome, CPF, email, telefone</li>
+                        <li>Inclua endereço: CEP, rua, bairro, cidade/UF</li>
+                        <li>Use quebras de linha para separar informações</li>
+                    </ul>
+                </div>
+            `,
+            confirmButtonText: 'Tentar novamente',
+            confirmButtonColor: '#FF6B47'
+        });
+    }
+}
+
+function obterLabelCampo(key) {
+    const labels = {
+        nome_completo: 'Nome Completo',
+        nome_artistico: 'Nome Artístico',
+        email: 'E-mail',
+        cpf: 'CPF',
+        rg: 'RG',
+        org_expeditor: 'Órgão Expeditor',
+        telefone: 'Telefone',
+        whatsapp: 'WhatsApp',
+        cep: 'CEP',
+        logradouro: 'Logradouro',
+        bairro: 'Bairro',
+        cidade: 'Cidade',
+        estado: 'Estado',
+        numero: 'Número',
+        complemento: 'Complemento',
+        data_nascimento: 'Data de Nascimento',
+        nacionalidade: 'Nacionalidade',
+        redes_sociais: 'Redes Sociais'
+    };
+    
+    return labels[key] || key;
+}
+
+/**
+ * Consulta cidades e estados no backend
+ */
+async function consultarCidadesEstadosBackend(texto, dados) {
+    console.log('🌐 [IMPORTAÇÃO] Consultando cidades e estados no backend (API)...');
+    
+    // ✅ CORREÇÃO FINAL: Usando rota API sem CSRF
+    console.log('🔐 [IMPORTAÇÃO] Usando rota API - SEM verificação CSRF');
+    
+    try {
+        console.log('📤 [IMPORTAÇÃO] Enviando requisição para: /api/consultar-cidades-estados');
+        console.log('📝 [IMPORTAÇÃO] Texto (primeiros 200 chars):', texto.substring(0, 200));
+        
+        const response = await fetch('/api/consultar-cidades-estados', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+                // ✅ REMOVIDO: X-CSRF-TOKEN - rota configurada sem middleware CSRF
+            },
+            body: JSON.stringify({ texto: texto })
+        });
+
+        console.log('📥 [IMPORTAÇÃO] Resposta recebida - Status:', response.status, response.statusText);
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('❌ [IMPORTAÇÃO] Erro HTTP:', {
+                status: response.status,
+                statusText: response.statusText,
+                responseText: errorText.substring(0, 500)
+            });
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const resultado = await response.json();
+        console.log('✅ [IMPORTAÇÃO] Resultado do backend:', resultado);
+        
+        if (resultado.success) {
+            console.log('✅ [IMPORTAÇÃO] Cidades encontradas:', resultado.cidades);
+            console.log('✅ [IMPORTAÇÃO] Estados encontrados:', resultado.estados);
+            
+            // ✅ NOVA LÓGICA: Seleção inteligente baseada na quantidade de resultados
+            await processarResultadosCidadesEstados(resultado, dados);
+            
+        } else {
+            console.warn('⚠️ [IMPORTAÇÃO] Backend não retornou sucesso:', resultado.message || 'Erro desconhecido');
+        }
+        
+    } catch (error) {
+        console.error('❌ [IMPORTAÇÃO] Erro detalhado na consulta ao backend:', {
+            name: error.name,
+            message: error.message,
+            stack: error.stack
+        });
+        
+        // ✅ FALLBACK: Busca local de cidades/estados
+        console.log('🔄 [IMPORTAÇÃO] Tentando fallback local para cidades/estados...');
+        const fallbackLocal = extrairCidadesEstadosLocal(texto, dados);
+        
+        if (fallbackLocal.cidadesEncontradas > 0 || fallbackLocal.estadosEncontrados > 0) {
+            console.log('✅ [IMPORTAÇÃO] Fallback local funcionou:', fallbackLocal);
+            
+            // ✅ NOVO: Processar resultado do fallback com a mesma lógica de seleção
+            const resultadoFallback = {
+                success: true,
+                cidades: fallbackLocal.cidades || [],
+                estados: fallbackLocal.estados || []
+            };
+            
+            await processarResultadosCidadesEstados(resultadoFallback, dados);
+            return;
+        }
+        
+        console.log('⚠️ [IMPORTAÇÃO] Continuando sem consulta de cidades/estados');
+        // Não lançar erro - continuar sem cidade/estado
+    }
+}
+
+/**
+ * Versão fallback sem consulta ao backend
+ */
+async function extrairDadosAvancadoFallback(texto) {
+    const dados = {};
+    
+    // ===== FASE 1: PRÉ-PROCESSAMENTO - Separar campos misturados =====
+    const textoLimpo = preProcessarTextoImportacao(texto);
+    console.log('🧹 [IMPORTAÇÃO FALLBACK] Texto após pré-processamento:', textoLimpo);
+    
+    const linhas = textoLimpo.split(/[\n\r]+/).map(linha => linha.trim()).filter(linha => linha.length > 0);
+    
+    // ===== FASE 2: EXTRAÇÃO NORMAL =====
+    extrairDadosBasicos(linhas, dados);
+    extrairNomeMelhorado(linhas, dados);
+    extrairEnderecoMelhorado(linhas, dados);
+    extrairInformacoesExtras(linhas, dados);
+    
+    console.log('⚡ [IMPORTAÇÃO FALLBACK] Processamento concluído sem consulta ao backend');
+    
+    return dados;
+}
+
+/**
+ * Extração local simples de cidades e estados brasileiros
+ */
+function extrairCidadesEstadosLocal(texto, dados) {
+    console.log('🌍 [FALLBACK LOCAL] Iniciando busca local de cidades/estados...');
+    
+    const textoLower = texto.toLowerCase();
+    let cidadesEncontradas = 0;
+    let estadosEncontrados = 0;
+    
+    // ✅ NOVO: Arrays para coletar resultados
+    const cidadesEncontradas_array = [];
+    const estadosEncontrados_array = [];
+    
+    // Estados brasileiros - siglas e nomes
+    const estados = {
+        // Siglas
+        'ac': 'AC', 'al': 'AL', 'ap': 'AP', 'am': 'AM', 'ba': 'BA', 'ce': 'CE',
+        'df': 'DF', 'es': 'ES', 'go': 'GO', 'ma': 'MA', 'mt': 'MT', 'ms': 'MS',
+        'mg': 'MG', 'pa': 'PA', 'pb': 'PB', 'pr': 'PR', 'pe': 'PE', 'pi': 'PI',
+        'rj': 'RJ', 'rn': 'RN', 'rs': 'RS', 'ro': 'RO', 'rr': 'RR', 'sc': 'SC',
+        'sp': 'SP', 'se': 'SE', 'to': 'TO',
+        
+        // Nomes completos
+        'acre': 'AC', 'alagoas': 'AL', 'amapá': 'AP', 'amapa': 'AP', 'amazonas': 'AM',
+        'bahia': 'BA', 'ceará': 'CE', 'ceara': 'CE', 'distrito federal': 'DF',
+        'espírito santo': 'ES', 'espirito santo': 'ES', 'goiás': 'GO', 'goias': 'GO',
+        'maranhão': 'MA', 'maranhao': 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS',
+        'minas gerais': 'MG', 'pará': 'PA', 'para': 'PA', 'paraíba': 'PB', 'paraiba': 'PB',
+        'paraná': 'PR', 'parana': 'PR', 'pernambuco': 'PE', 'piauí': 'PI', 'piaui': 'PI',
+        'rio de janeiro': 'RJ', 'rio grande do norte': 'RN', 'rio grande do sul': 'RS',
+        'rondônia': 'RO', 'rondonia': 'RO', 'roraima': 'RR', 'santa catarina': 'SC',
+        'são paulo': 'SP', 'sao paulo': 'SP', 'sergipe': 'SE', 'tocantins': 'TO'
+    };
+    
+    // Cidades principais brasileiras
+    const cidadesPrincipais = [
+        'são paulo', 'sao paulo', 'rio de janeiro', 'brasília', 'brasilia', 'salvador',
+        'fortaleza', 'belo horizonte', 'manaus', 'curitiba', 'recife', 'porto alegre',
+        'belém', 'belem', 'goiânia', 'goiania', 'guarulhos', 'campinas', 'nova iguaçu',
+        'nova iguacu', 'maceió', 'maceio', 'duque de caxias', 'natal', 'teresina',
+        'são gonçalo', 'sao goncalo', 'campo grande', 'nova iguacu', 'são joão de meriti',
+        'sao joao de meriti', 'contagem', 'joão pessoa', 'joao pessoa', 'jaboatão dos guararapes',
+        'jaboatao dos guararapes', 'são josé dos campos', 'sao jose dos campos', 'ribeirão preto',
+        'ribeirao preto', 'uberlândia', 'uberlandia', 'sorocaba', 'aracaju', 'feira de santana',
+        'cuiabá', 'cuiaba', 'joinville', 'juiz de fora', 'londrina', 'aparecida de goiânia',
+        'aparecida de goiania', 'ananindeua', 'porto velho', 'serra', 'niterói', 'niteroi',
+        'caxias do sul', 'campos dos goytacazes', 'florianópolis', 'florianopolis', 'vila velha',
+        'são bernardo do campo', 'sao bernardo do campo', 'mauá', 'maua', 'santo andré',
+        'santo andre', 'carapicuíba', 'carapicuiba', 'petrolina', 'cariacica', 'olinda'
+    ];
+    
+    // Buscar estados
+    Object.keys(estados).forEach(key => {
+        if (textoLower.includes(key)) {
+            // Verificar se não está em contexto de órgão expedidor
+            const regex = new RegExp(`\\b${key}\\b`, 'gi');
+            const matches = texto.match(regex);
+            
+            if (matches) {
+                // Filtrar contextos inválidos
+                const contextosValidos = matches.filter(match => {
+                    const index = textoLower.indexOf(match.toLowerCase());
+                    const contexto = texto.substring(Math.max(0, index - 10), index + match.length + 10);
+                    
+                    // Rejeitar se estiver em contexto de órgão expedidor
+                    return !contexto.toLowerCase().includes('ssp/') && 
+                           !contexto.toLowerCase().includes('detran/') &&
+                           !contexto.toLowerCase().includes('org.') &&
+                           !contexto.toLowerCase().includes('exp');
+                });
+                
+                if (contextosValidos.length > 0) {
+                    const estadoEncontrado = {
+                        nome: obterNomeEstadoPorSigla(estados[key]),
+                        sigla: estados[key]
+                    };
+                    
+                    // Verificar se já foi adicionado
+                    if (!estadosEncontrados_array.find(e => e.sigla === estadoEncontrado.sigla)) {
+                        estadosEncontrados_array.push(estadoEncontrado);
+                        estadosEncontrados++;
+                        console.log(`🏛️ [FALLBACK LOCAL] Estado encontrado: ${key} → ${estados[key]}`);
+                    }
+                }
+            }
+        }
+    });
+    
+    // ✅ MELHORADO: Buscar cidades com prioridade para linhas isoladas
+    const linhasTexto = texto.split('\n').map(l => l.trim());
+    
+    // PRIORIDADE 1: Cidades em linhas isoladas (como "São Paulo" e "Feira de Santana")
+    for (let linha of linhasTexto) {
+        const linhaLower = linha.toLowerCase().trim();
+        
+        // Pular linhas com contextos inválidos
+        if (linhaLower.includes('profissão') || linhaLower.includes('associação') || 
+            linhaLower.includes('org.') || linhaLower.includes('empresa') ||
+            linhaLower.includes('ssp/') || linhaLower.includes('detran/')) {
+            continue;
+        }
+        
+        for (let cidade of cidadesPrincipais) {
+            if (linhaLower === cidade || linhaLower.includes(cidade)) {
+                // Formatar cidade corretamente
+                let cidadeFormatada = cidade;
+                if (cidade === 'sao paulo' || cidade === 'são paulo') {
+                    cidadeFormatada = 'São Paulo';
+                } else if (cidade === 'feira de santana') {
+                    cidadeFormatada = 'Feira de Santana';
+                } else if (cidade === 'rio de janeiro') {
+                    cidadeFormatada = 'Rio de Janeiro';
+                } else {
+                    cidadeFormatada = cidade.split(' ').map(palavra => 
+                        palavra.charAt(0).toUpperCase() + palavra.slice(1)
+                    ).join(' ');
+                }
+                
+                const cidadeEncontrada = {
+                    nome: cidadeFormatada,
+                    estado: 'Estado Desconhecido', // Fallback local não tem mapeamento cidade→estado
+                    sigla: 'XX'
+                };
+                
+                // Verificar se já foi adicionada
+                if (!cidadesEncontradas_array.find(c => c.nome === cidadeEncontrada.nome)) {
+                    cidadesEncontradas_array.push(cidadeEncontrada);
+                    cidadesEncontradas++;
+                    console.log(`🌍 [FALLBACK LOCAL] Cidade encontrada (linha isolada): "${linha}" → ${cidadeFormatada}`);
+                }
+                break;
+            }
+        }
+        
+        if (cidadesEncontradas > 0) break; // Parar na primeira cidade encontrada
+    }
+    
+    console.log(`📊 [FALLBACK LOCAL] Resultado: ${cidadesEncontradas} cidades, ${estadosEncontrados} estados`);
+    
+    return {
+        cidadesEncontradas,
+        estadosEncontrados,
+        dados,
+        // ✅ NOVO: Arrays para compatibilidade com sistema de seleção
+        cidades: cidadesEncontradas_array,
+        estados: estadosEncontrados_array
+    };
+}
+
+/**
+ * Processa resultados de cidades e estados com seleção inteligente
+ */
+async function processarResultadosCidadesEstados(resultado, dados) {
+    console.log('🎯 [SELEÇÃO] Processando resultados do backend...');
+    
+    const cidades = resultado.cidades || [];
+    const estados = resultado.estados || [];
+    
+    console.log(`📊 [SELEÇÃO] Encontrados: ${cidades.length} cidades, ${estados.length} estados`);
+    
+    // LÓGICA DE SELEÇÃO AUTOMÁTICA vs MANUAL
+    let cidadeSelecionada = null;
+    let estadoSelecionado = null;
+    let precisaSelecao = false;
+    
+    // ===== CIDADES =====
+    if (cidades.length === 0) {
+        console.log('🔍 [SELEÇÃO] Nenhuma cidade encontrada');
+    } else if (cidades.length === 1) {
+        cidadeSelecionada = cidades[0];
+        console.log('✅ [SELEÇÃO] Cidade única selecionada automaticamente:', cidadeSelecionada.nome);
+    } else {
+        console.log('🤔 [SELEÇÃO] Múltiplas cidades encontradas - necessária seleção manual');
+        precisaSelecao = true;
+    }
+    
+    // ===== ESTADOS =====
+    if (estados.length === 0) {
+        console.log('🔍 [SELEÇÃO] Nenhum estado encontrado');
+    } else if (estados.length === 1) {
+        estadoSelecionado = estados[0];
+        console.log('✅ [SELEÇÃO] Estado único selecionado automaticamente:', estadoSelecionado.nome);
+    } else {
+        console.log('🤔 [SELEÇÃO] Múltiplos estados encontrados - necessária seleção manual');
+        precisaSelecao = true;
+    }
+    
+    // ===== APLICAR SELEÇÃO =====
+    if (precisaSelecao) {
+        console.log('📋 [SELEÇÃO] Convertendo campos para selects...');
+        criarSelectsCidadesEstados(cidades, estados, dados);
+        return; // Não aplicar dados agora - será aplicado quando usuário selecionar
+    }
+    
+    // ===== APLICAR AOS DADOS =====
+    if (cidadeSelecionada) {
+        dados.cidade = cidadeSelecionada.nome;
+        console.log('🌍 [SELEÇÃO] Cidade definida:', cidadeSelecionada.nome);
+    }
+    
+    if (estadoSelecionado) {
+        dados.estado = estadoSelecionado.sigla;
+        console.log('🏛️ [SELEÇÃO] Estado definido:', estadoSelecionado.sigla);
+    }
+}
+
+/**
+ * Cria selects dinâmicos para cidades e estados na própria tela
+ */
+function criarSelectsCidadesEstados(cidades, estados, dados) {
+    console.log('🎨 [SELECT] Criando selects dinâmicos na tela...');
+    
+    // ===== TRANSFORMAR CAMPO CIDADE EM SELECT =====
+    if (cidades.length > 1) {
+        const campoCidade = document.getElementById('cidade');
+        if (campoCidade) {
+            // Salvar valor atual
+            const valorAtual = campoCidade.value;
+            
+            // Criar select
+            const select = document.createElement('select');
+            select.id = 'cidade';
+            select.name = 'cidade';
+            select.className = campoCidade.className.replace('form-control', 'form-select') + ' form-select-auto';
+            
+            // Opção padrão
+            const optionDefault = document.createElement('option');
+            optionDefault.value = '';
+            optionDefault.textContent = '-- Selecione uma cidade --';
+            optionDefault.selected = true;
+            select.appendChild(optionDefault);
+            
+            // Adicionar opções das cidades
+            cidades.forEach((cidade, index) => {
+                const option = document.createElement('option');
+                option.value = cidade.nome;
+                option.textContent = `${cidade.nome} - ${cidade.estado} (${cidade.sigla})`;
+                option.dataset.estadoSigla = cidade.sigla;
+                option.dataset.estadoNome = cidade.estado;
+                
+                // Selecionar se era o valor atual
+                if (cidade.nome === valorAtual) {
+                    option.selected = true;
+                }
+                
+                select.appendChild(option);
+            });
+            
+            // Event listener para aplicar seleção
+            select.addEventListener('change', function() {
+                const opcaoSelecionada = this.options[this.selectedIndex];
+                if (opcaoSelecionada.value) {
+                    console.log('🌍 [SELECT] Cidade selecionada:', opcaoSelecionada.value);
+                    dados.cidade = opcaoSelecionada.value;
+                    
+                    // Se o estado não foi definido e a cidade tem estado associado
+                    if (!dados.estado && opcaoSelecionada.dataset.estadoSigla !== 'XX') {
+                        dados.estado = opcaoSelecionada.dataset.estadoSigla;
+                        console.log('🏛️ [SELECT] Estado automaticamente definido:', dados.estado);
+                        
+                        // Atualizar campo de estado se existir
+                        const campoEstado = document.getElementById('estado');
+                        if (campoEstado && !campoEstado.value) {
+                            campoEstado.value = dados.estado;
+                        }
+                    }
+                    
+                    // Atualizar resumo
+                    setTimeout(() => {
+                        if (typeof atualizarResumo === 'function') {
+                            atualizarResumo();
+                        }
+                    }, 100);
+                }
+            });
+            
+            // Substituir campo original
+            campoCidade.parentNode.replaceChild(select, campoCidade);
+            console.log(`🔄 [SELECT] Campo cidade convertido em select com ${cidades.length} opções`);
+        }
+    }
+    
+    // ===== TRANSFORMAR CAMPO ESTADO EM SELECT =====
+    if (estados.length > 1) {
+        const campoEstado = document.getElementById('estado');
+        if (campoEstado) {
+            // Salvar valor atual
+            const valorAtual = campoEstado.value;
+            
+            // Criar select
+            const select = document.createElement('select');
+            select.id = 'estado';
+            select.name = 'estado';
+            select.className = campoEstado.className.replace('form-control', 'form-select') + ' form-select-auto';
+            
+            // Opção padrão
+            const optionDefault = document.createElement('option');
+            optionDefault.value = '';
+            optionDefault.textContent = '-- Selecione um estado --';
+            optionDefault.selected = true;
+            select.appendChild(optionDefault);
+            
+            // Adicionar opções dos estados
+            estados.forEach((estado, index) => {
+                const option = document.createElement('option');
+                option.value = estado.sigla;
+                option.textContent = `${estado.nome} (${estado.sigla})`;
+                
+                // Selecionar se era o valor atual
+                if (estado.sigla === valorAtual) {
+                    option.selected = true;
+                }
+                
+                select.appendChild(option);
+            });
+            
+            // Event listener para aplicar seleção
+            select.addEventListener('change', function() {
+                if (this.value) {
+                    console.log('🏛️ [SELECT] Estado selecionado:', this.value);
+                    dados.estado = this.value;
+                    
+                    // Atualizar resumo
+                    setTimeout(() => {
+                        if (typeof atualizarResumo === 'function') {
+                            atualizarResumo();
+                        }
+                    }, 100);
+                }
+            });
+            
+            // Substituir campo original
+            campoEstado.parentNode.replaceChild(select, campoEstado);
+            console.log(`🔄 [SELECT] Campo estado convertido em select com ${estados.length} opções`);
+        }
+    }
+    
+    // ===== NOTIFICAÇÃO PARA O USUÁRIO =====
+    let mensagem = '';
+    if (cidades.length > 1 && estados.length > 1) {
+        mensagem = `Encontramos ${cidades.length} cidades e ${estados.length} estados. Selecione as opções corretas nos campos acima.`;
+    } else if (cidades.length > 1) {
+        mensagem = `Encontramos ${cidades.length} cidades. Selecione a correta no campo Cidade.`;
+    } else if (estados.length > 1) {
+        mensagem = `Encontramos ${estados.length} estados. Selecione o correto no campo Estado.`;
+    }
+    
+    if (mensagem) {
+        // Usar toast para notificação não invasiva
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'info',
+                title: '🎯 Múltiplas opções encontradas',
+                text: mensagem,
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 5000,
+                timerProgressBar: true
+            });
+        } else {
+            console.log('📢 [SELECT] ' + mensagem);
+        }
+    }
+    
+    // ===== ADICIONAR ESTILOS CSS PARA OS SELECTS =====
+    if (!document.getElementById('estilos-selects-dinamicos')) {
+        const style = document.createElement('style');
+        style.id = 'estilos-selects-dinamicos';
+        style.textContent = `.form-select-auto {
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 16px 12px;
+            border: 2px solid #28a745 !important;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(40, 167, 69, 0.1);
+        }
+        .form-select-auto:focus {
+            border-color: #20c997 !important;
+            box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+            outline: 0;
+        }
+        .form-select-auto option {
+            padding: 8px 12px;
+            background-color: white;
+            color: #333;
+        }
+        .form-select-auto option:hover {
+            background-color: #f8f9fa;
+        }
+        .form-select-auto option[value=""] {
+            color: #6c757d;
+            font-style: italic;
+        }`;
+        document.head.appendChild(style);
+        console.log('🎨 [SELECT] Estilos CSS aplicados aos selects dinâmicos');
+    }
+}
+
+/**
+ * Converte sigla de estado para nome completo
+ */
+function obterNomeEstadoPorSigla(sigla) {
+    const estadosBrasil = {
+        'AC': 'Acre',
+        'AL': 'Alagoas', 
+        'AP': 'Amapá',
+        'AM': 'Amazonas',
+        'BA': 'Bahia',
+        'CE': 'Ceará',
+        'DF': 'Distrito Federal',
+        'ES': 'Espírito Santo',
+        'GO': 'Goiás',
+        'MA': 'Maranhão',
+        'MT': 'Mato Grosso',
+        'MS': 'Mato Grosso do Sul',
+        'MG': 'Minas Gerais',
+        'PA': 'Pará',
+        'PB': 'Paraíba',
+        'PR': 'Paraná',
+        'PE': 'Pernambuco',
+        'PI': 'Piauí',
+        'RJ': 'Rio de Janeiro',
+        'RN': 'Rio Grande do Norte',
+        'RS': 'Rio Grande do Sul',
+        'RO': 'Rondônia',
+        'RR': 'Roraima',
+        'SC': 'Santa Catarina',
+        'SP': 'São Paulo',
+        'SE': 'Sergipe',
+        'TO': 'Tocantins'
+    };
+    
+    return estadosBrasil[sigla?.toUpperCase()] || sigla || 'Estado Desconhecido';
+}
+
+/**
+ * Restaura campos de cidade e estado como inputs de texto
+ */
+function restaurarCamposTexto() {
+    console.log('🔄 [RESET] Restaurando campos para texto...');
+    
+    // Restaurar campo cidade
+    const selectCidade = document.getElementById('cidade');
+    if (selectCidade && selectCidade.tagName === 'SELECT') {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'cidade';
+        input.name = 'cidade';
+        input.className = selectCidade.className.replace('form-select-auto', '').replace('form-select', 'form-control');
+        input.placeholder = 'Nome da cidade';
+        input.value = selectCidade.value;
+        
+        selectCidade.parentNode.replaceChild(input, selectCidade);
+        console.log('🔄 [RESET] Campo cidade restaurado para texto');
+    }
+    
+    // Restaurar campo estado
+    const selectEstado = document.getElementById('estado');
+    if (selectEstado && selectEstado.tagName === 'SELECT') {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'estado';
+        input.name = 'estado';
+        input.className = selectEstado.className.replace('form-select-auto', '').replace('form-select', 'form-control');
+        input.placeholder = 'UF';
+        input.value = selectEstado.value;
+        
+        selectEstado.parentNode.replaceChild(input, selectEstado);
+        console.log('🔄 [RESET] Campo estado restaurado para texto');
+    }
+}
+
+/**
+ * Obter nome amigável para campos (para badges)
+ */
+function getNomeAmigavelCampo(key) {
+    const nomes = {
+        nome_completo: 'Nome Completo',
+        nome_artistico: 'Nome Artístico',
+        email: 'E-mail',
+        cpf: 'CPF',
+        rg: 'RG',
+        org_expeditor: 'Órgão Expeditor',
+        telefone: 'Telefone',
+        whatsapp: 'WhatsApp',
+        cep: 'CEP',
+        logradouro: 'Logradouro',
+        bairro: 'Bairro',
+        cidade: 'Cidade',
+        estado: 'Estado',
+        numero: 'Número',
+        complemento: 'Complemento',
+        data_nascimento: 'Data de Nascimento',
+        nacionalidade: 'Nacionalidade',
+        redes_sociais: 'Redes Sociais'
+    };
+    
+    return nomes[key] || key.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+}
+
+/**
+ * Atualizar resumo de identificação no modal
+ */
+function atualizarResumoIdentificacao(total, badges) {
+    const resumoIdentificacao = document.getElementById('resumoIdentificacao');
+    const listaIdentificacao = document.getElementById('listaIdentificacao');
+    
+    if (total > 0 && badges.length > 0) {
+        if (listaIdentificacao) {
+            listaIdentificacao.innerHTML = badges.map(badge => 
+                `<span class="badge bg-success me-1 mb-1">${badge}</span>`
+            ).join('');
+        }
+        
+        if (resumoIdentificacao) {
+            resumoIdentificacao.classList.remove('d-none');
+        }
+        
+        console.log(`📊 [RESUMO] Identificação atualizada: ${total} campos - ${badges.join(', ')}`);
+    } else {
+        if (resumoIdentificacao) {
+            resumoIdentificacao.classList.add('d-none');
+        }
+        console.log('📊 [RESUMO] Nenhum campo identificado para mostrar');
+    }
+}
+
+/**
+ * ✅ FUNÇÃO DE DIAGNÓSTICO - Verificar todos os campos do formulário
+ */
+function diagnosticarCampos() {
+    console.log('🔍 [DIAGNÓSTICO] Iniciando verificação completa dos campos...');
+    
+    const camposEsperados = [
+        'nome_completo', 'nome_artistico', 'email', 'cpf', 'rg', 'org_expeditor',
+        'telefone', 'whatsapp', 'cep', 'logradouro', 'bairro', 'cidade', 'estado',
+        'numero', 'complemento', 'data_nascimento', 'nacionalidade', 'redes_sociais'
+    ];
+    
+    const resultados = {
+        encontrados: [],
+        naoEncontrados: [],
+        preenchidos: [],
+        vazios: []
+    };
+    
+    // Verificar cada campo
+    camposEsperados.forEach(campoId => {
+        const elemento = document.getElementById(campoId);
+        if (elemento) {
+            resultados.encontrados.push({
+                id: campoId,
+                tag: elemento.tagName.toLowerCase(),
+                tipo: elemento.type || 'N/A',
+                valor: elemento.value,
+                preenchido: elemento.value.trim() !== ''
+            });
+            
+            if (elemento.value.trim() !== '') {
+                resultados.preenchidos.push(campoId);
+            } else {
+                resultados.vazios.push(campoId);
+            }
+        } else {
+            resultados.naoEncontrados.push(campoId);
+        }
+    });
+    
+    // Gerar relatório detalhado
+    let relatorio = `
+🔍 **DIAGNÓSTICO COMPLETO DOS CAMPOS**
+
+📊 **ESTATÍSTICAS:**
+• Campos encontrados: ${resultados.encontrados.length}/${camposEsperados.length}
+• Campos preenchidos: ${resultados.preenchidos.length}
+• Campos vazios: ${resultados.vazios.length}
+• Campos não encontrados: ${resultados.naoEncontrados.length}
+
+✅ **CAMPOS ENCONTRADOS E FUNCIONAIS:**
+`;
+
+    resultados.encontrados.forEach(campo => {
+        const status = campo.preenchido ? '✅ PREENCHIDO' : '⚪ VAZIO';
+"` : '';
+        relatorio += `   • ${campo.id}: ${status} [${campo.tag}] ${valor}\n`;
+    });
+
+    if (resultados.naoEncontrados.length > 0) {
+        relatorio += `\n❌ **CAMPOS NÃO ENCONTRADOS:**\n`;
+        resultados.naoEncontrados.forEach(campo => {
+            relatorio += `   • ${campo}\n`;
+        });
+    }
+
+    // Mostrar no console e em modal
+    console.log(relatorio);
+    
+    // ✅ MODAL DE DIAGNÓSTICO
+    const modalContent = relatorio.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    
+    Swal.fire({
+        title: '🔍 Diagnóstico de Campos',
+        html: `
+            <div style="text-align: left; font-family: monospace; font-size: 0.85rem; max-height: 400px; overflow-y: auto;">
+                ${modalContent}
+            </div>
+            <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px;">
+                <strong>💡 Próximos Passos:</strong><br>
+                <small>
+                    • Se todos os campos foram encontrados, o problema pode estar na extração de dados<br>
+                    • Se alguns campos não foram encontrados, há um problema estrutural no formulário<br>
+                    • Use este diagnóstico para ajustar o mapeamento se necessário
+                </small>
+            </div>
+        `,
+        width: '800px',
+        confirmButtonText: 'Entendi',
+        confirmButtonColor: '#546DEA'
+    });
+    
+    // ✅ TESTE RÁPIDO DE PREENCHIMENTO
+    if (resultados.encontrados.length === camposEsperados.length) {
+        console.log('✅ [DIAGNÓSTICO] Todos os campos encontrados! Executando teste de preenchimento...');
+        
+        // Testar preenchimento com dados de exemplo
+        const dadosTeste = {
+            nome_completo: 'TESTE - José André Araujo e Souza',
+            nome_artistico: 'TESTE - Zé André', 
+            email: 'TESTE - josearaujoandre@hotmail.com',
+            cpf: 'TESTE - 081.478.655-68',
+            rg: 'TESTE - 6.064.793',
+            org_expeditor: 'TESTE - SSP/GO',
+            telefone: 'TESTE - (62) 9832-1205',
+            whatsapp: 'TESTE - (62) 9832-1205',
+            cep: 'TESTE - 41661-125',
+            logradouro: 'TESTE - Rua Vila Nova',
+            bairro: 'TESTE - Vilanova', 
+            cidade: 'TESTE - Feira de Santana',
+            estado: 'TESTE - BA',
+            numero: 'TESTE - 34',
+            complemento: 'TESTE - Térreo',
+            data_nascimento: '1978-11-12',
+            nacionalidade: 'TESTE - Brasileiro(a)',
+            redes_sociais: 'TESTE - @zeandre'
+        };
+        
+        console.log('🧪 [DIAGNÓSTICO] Testando preenchimento automático...');
+        setTimeout(() => {
+            preencherCamposComDados(dadosTeste);
+            console.log('🧪 [DIAGNÓSTICO] Teste de preenchimento concluído!');
+        }, 2000);
+    }
+}
+

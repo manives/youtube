@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.compositortop.cifra-worker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/manoelcarvalho/sesab/compositortop/cifra_engine/.venv/bin/python</string>
+        <string>-u</string>
+        <string>/Users/manoelcarvalho/sesab/compositortop/cifra-worker/worker.py</string>
+        <string>--daemon</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/manoelcarvalho/sesab/compositortop/cifra-worker</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>ProcessType</key>
+    <string>Background</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/cifra-worker.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/cifra-worker.log</string>
+</dict>
+</plist>

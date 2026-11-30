@@ -1,0 +1,74 @@
+<!-- Sprites SVG para Biblioteca Musicais Proprietária -->
+<svg style="display: none;">
+    <defs>
+        <!-- Instrumentos musicais básicos -->
+        <g id="music-guitar"><path d="M12 2L8 6h8l-4-4zM6 8h12v8H6V8zM8 10h8v4H8v-4z"/></g>
+        <g id="music-piano"><rect x="3" y="8" width="18" height="12" rx="1"/><rect x="4" y="9" width="2" height="10"/><rect x="7" y="9" width="2" height="10"/><rect x="10" y="9" width="2" height="10"/><rect x="13" y="9" width="2" height="10"/><rect x="16" y="9" width="2" height="10"/></g>
+        <g id="music-drums"><circle cx="12" cy="8" r="6"/><circle cx="12" cy="8" r="4"/><path d="M6 8h12M8 14h8"/></g>
+        <g id="music-violin"><path d="M8 2v20M8 2l4 2M8 2l-4 2M8 22l4-2M8 22l-4-2"/></g>
+        <g id="music-bass"><path d="M6 2v20M6 2l6 2M6 2l-6 2M6 22l6-2M6 22l-6-2"/></g>
+        <g id="music-saxophone"><path d="M8 2v18M8 2l4 2M8 2l-4 2M8 20l4-2M8 20l-4-2"/></g>
+        <g id="music-trumpet"><path d="M10 2v18M10 2l3 2M10 2l-3 2M10 20l3-2M10 20l-3-2"/></g>
+        <g id="music-flute"><path d="M12 2v18M12 2l2 1M12 2l-2 1M12 20l2-1M12 20l-2-1"/></g>
+        <g id="music-clarinet"><path d="M9 2v18M9 2l3 2M9 2l-3 2M9 20l3-2M9 20l-3-2"/></g>
+        <g id="music-trombone"><path d="M11 2v18M11 2l3 2M11 2l-3 2M11 20l3-2M11 20l-3-2"/></g>
+        <g id="music-cello"><path d="M7 2v20M7 2l5 2M7 2l-5 2M7 22l5-2M7 22l-5-2"/></g>
+        <g id="music-harp"><path d="M6 2v20M6 2l12 2M6 2l-12 2M6 22l12-2M6 22l-12-2"/></g>
+        <g id="music-accordion"><rect x="4" y="6" width="16" height="12" rx="2"/><rect x="6" y="8" width="4" height="8"/><rect x="14" y="8" width="4" height="8"/></g>
+        <g id="music-banjo"><circle cx="12" cy="8" r="5"/><path d="M7 8h10M12 3v10"/></g>
+        <g id="music-mandolin"><path d="M8 2v20M8 2l6 2M8 2l-6 2M8 22l6-2M8 22l-6-2"/></g>
+        <g id="music-ukulele"><path d="M9 2v20M9 2l5 2M9 2l-5 2M9 22l5-2M9 22l-5-2"/></g>
+        <g id="music-harmonica"><rect x="3" y="10" width="18" height="4" rx="2"/><rect x="5" y="11" width="2" height="2"/><rect x="8" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="14" y="11" width="2" height="2"/><rect x="17" y="11" width="2" height="2"/></g>
+        <g id="music-tambourine"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></g>
+        <g id="music-maracas"><path d="M8 2v18M8 2l2 1M8 2l-2 1M8 20l2-1M8 20l-2-1"/><path d="M16 2v18M16 2l2 1M16 2l-2 1M16 20l2-1M16 20l-2-1"/></g>
+        <g id="music-conga"><path d="M10 4v16M10 4l4 2M10 4l-4 2M10 20l4-2M10 20l-4-2"/></g>
+        <g id="music-bongo"><path d="M9 4v16M9 4l3 2M9 4l-3 2M9 20l3-2M9 20l-3-2"/></g>
+        <g id="music-xylophone"><rect x="3" y="8" width="18" height="8" rx="1"/><rect x="4" y="9" width="2" height="6"/><rect x="7" y="9" width="2" height="6"/><rect x="10" y="9" width="2" height="6"/><rect x="13" y="9" width="2" height="6"/><rect x="16" y="9" width="2" height="6"/></g>
+        <g id="music-vibraphone"><rect x="2" y="8" width="20" height="8" rx="1"/><rect x="3" y="9" width="2" height="6"/><rect x="6" y="9" width="2" height="6"/><rect x="9" y="9" width="2" height="6"/><rect x="12" y="9" width="2" height="6"/><rect x="15" y="9" width="2" height="6"/><rect x="18" y="9" width="2" height="6"/></g>
+        <g id="music-timpani"><circle cx="12" cy="8" r="8"/><circle cx="12" cy="8" r="6"/><path d="M4 8h16M8 14h8"/></g>
+        
+        <!-- Equipamentos de áudio -->
+        <g id="music-microphone"><path d="M12 2v12M12 14l2 2M12 14l-2 2M8 6h8M8 6l2 2M8 6l-2 2"/></g>
+        <g id="music-speaker"><rect x="6" y="4" width="12" height="16" rx="2"/><rect x="8" y="6" width="8" height="12"/><circle cx="12" cy="12" r="2"/></g>
+        <g id="music-headphones"><path d="M6 8h2v8H6zM16 8h2v8h-2zM8 8h8M8 16h8"/></g>
+        <g id="music-earphones"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M11 8h2M8 11v6M16 11v6"/></g>
+        <g id="music-mixer"><rect x="2" y="6" width="20" height="12" rx="2"/><rect x="4" y="8" width="3" height="8"/><rect x="8" y="8" width="3" height="8"/><rect x="12" y="8" width="3" height="8"/><rect x="16" y="8" width="3" height="8"/></g>
+        <g id="music-amplifier"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="6" y="6" width="12" height="12"/><circle cx="12" cy="12" r="4"/></g>
+        <g id="music-equalizer"><rect x="2" y="8" width="20" height="8" rx="1"/><rect x="3" y="10" width="2" height="4"/><rect x="6" y="9" width="2" height="6"/><rect x="9" y="11" width="2" height="2"/><rect x="12" y="7" width="2" height="10"/><rect x="15" y="9" width="2" height="6"/><rect x="18" y="12" width="2" height="0"/></g>
+        <g id="music-soundboard"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="4" y="6" width="4" height="12"/><rect x="9" y="6" width="4" height="12"/><rect x="14" y="6" width="4" height="12"/></g>
+        <g id="music-recorder"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="1"/></g>
+        <g id="music-player"><rect x="4" y="8" width="16" height="8" rx="2"/><rect x="6" y="10" width="12" height="4"/><circle cx="12" cy="12" r="1"/></g>
+        <g id="music-cd"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></g>
+        <g id="music-vinyl"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1"/><path d="M12 4v16M4 12h16"/></g>
+        <g id="music-cassette"><rect x="4" y="8" width="16" height="8" rx="1"/><rect x="6" y="10" width="4" height="4"/><rect x="14" y="10" width="4" height="4"/></g>
+        <g id="music-tape"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="8" y="8" width="8" height="8"/></g>
+        <g id="music-radio"><rect x="4" y="6" width="16" height="12" rx="2"/><rect x="6" y="8" width="12" height="8"/><circle cx="12" cy="12" r="2"/></g>
+        <g id="music-stereo"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="4" y="6" width="6" height="12"/><rect x="12" y="6" width="6" height="12"/></g>
+        <g id="music-subwoofer"><rect x="6" y="4" width="12" height="16" rx="2"/><rect x="8" y="6" width="8" height="12"/><circle cx="12" cy="12" r="3"/></g>
+        <g id="music-monitor"><rect x="2" y="4" width="20" height="12" rx="2"/><rect x="4" y="6" width="16" height="8"/><rect x="10" y="16" width="4" height="2"/></g>
+        
+        <!-- Símbolos musicais -->
+        <g id="music-note"><circle cx="12" cy="16" r="3"/><path d="M12 4v12M12 4l4 2"/></g>
+        <g id="music-notes"><circle cx="8" cy="16" r="3"/><circle cx="16" cy="16" r="3"/><path d="M8 4v12M16 4v12M8 4l4 2M16 4l4 2"/></g>
+        <g id="music-clef"><path d="M8 4v16M8 4c2-1 4 0 4 2s-2 3-4 2M8 8c2-1 4 0 4 2s-2 3-4 2"/></g>
+        <g id="music-treble-clef"><path d="M8 4v16M8 4c2-1 4 0 4 2s-2 3-4 2M8 8c2-1 4 0 4 2s-2 3-4 2"/></g>
+        <g id="music-bass-clef"><path d="M12 4v16M12 4c-2-1-4 0-4 2s2 3 4 2M12 8c-2-1-4 0-4 2s2 3 4 2"/></g>
+        <g id="music-sharp"><path d="M8 4v16M12 4v16M6 8h4M6 12h4M14 8h4M14 12h4"/></g>
+        <g id="music-flat"><path d="M8 4v16M8 4c2-1 4 0 4 2s-2 3-4 2M8 8c2-1 4 0 4 2s-2 3-4 2"/></g>
+        <g id="music-natural"><path d="M8 4v16M12 4v16M6 8h4M6 12h4M14 8h4M14 12h4"/></g>
+        <g id="music-rest"><rect x="8" y="8" width="8" height="2"/><rect x="10" y="10" width="4" height="2"/></g>
+        <g id="music-whole-note"><circle cx="12" cy="12" r="4"/></g>
+        <g id="music-half-note"><circle cx="12" cy="12" r="3"/><path d="M12 4v8M12 4l2 1"/></g>
+        <g id="music-quarter-note"><circle cx="12" cy="12" r="2"/><path d="M12 4v8M12 4l2 1"/></g>
+        <g id="music-eighth-note"><circle cx="12" cy="12" r="2"/><path d="M12 4v8M12 4l2 1"/><path d="M14 4l2 2"/></g>
+        <g id="music-sixteenth-note"><circle cx="12" cy="12" r="2"/><path d="M12 4v8M12 4l2 1"/><path d="M14 4l2 2M14 6l2 2"/></g>
+        <g id="music-dotted-note"><circle cx="12" cy="12" r="2"/><circle cx="16" cy="12" r="1"/><path d="M12 4v8M12 4l2 1"/></g>
+        <g id="music-tied-notes"><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M10 12c2 0 4 0 6 0"/></g>
+        <g id="music-slur"><path d="M8 8c4 0 8 0 8 0M8 12c4 0 8 0 8 0"/></g>
+        <g id="music-staccato"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="16" r="1"/></g>
+        <g id="music-legato"><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M10 12c2 0 4 0 6 0"/></g>
+        <g id="music-fermata"><circle cx="12" cy="12" r="2"/><path d="M12 4v8M12 4l2 1"/></g>
+        <g id="music-crescendo"><path d="M6 8l6 8M12 8l6 8"/></g>
+        <g id="music-diminuendo"><path d="M6 16l6-8M12 16l6-8"/></g>
+    </defs>
+</svg>

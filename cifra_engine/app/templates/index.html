@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor Local de Análise Harmônica & Cifras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .font-mono-chord { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        .tab-btn.active { border-color: #4f46e5; color: #4f46e5; background: #eef2ff; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+    <div class="max-w-5xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-800 pb-6 mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30">
+                    <i class="fas fa-guitar text-2xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight text-white">CifraEngine Local</h1>
+                    <p class="text-xs text-slate-400 font-medium">Motor de Análise Harmônica & Geração Automática de Cifras</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Motor Local Ativo
+                </span>
+            </div>
+        </div>
+
+        <!-- Form Card -->
+        <div class="bg-slate-800/80 border border-slate-700/60 rounded-3xl p-6 shadow-xl backdrop-blur-md mb-8">
+            <form id="analyzeForm" class="space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Audio File -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+                            <i class="fas fa-music text-indigo-400 mr-1.5"></i> Arquivo de Áudio (Obrigatório)
+                        </label>
+                        <input type="file" id="audioInput" accept=".wav,.mp3,.flac,.m4a,.ogg" required
+                            class="block w-full text-xs text-slate-400 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 file:cursor-pointer bg-slate-900/80 border border-slate-700 rounded-2xl p-2 cursor-pointer focus:outline-none focus:border-indigo-500" />
+                        <span class="text-[10px] text-slate-500 mt-1 block">Suporta WAV, MP3, FLAC, M4A, OGG</span>
+                    </div>
+
+                    <!-- Subtitle File -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+                            <i class="fas fa-closed-captioning text-indigo-400 mr-1.5"></i> Legenda Sincronizada (Opcional)
+                        </label>
+                        <input type="file" id="subtitleInput" accept=".srt,.vtt,.json"
+                            class="block w-full text-xs text-slate-400 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-700 file:text-slate-200 hover:file:bg-slate-600 file:cursor-pointer bg-slate-900/80 border border-slate-700 rounded-2xl p-2 cursor-pointer focus:outline-none focus:border-indigo-500" />
+                        <span class="text-[10px] text-slate-500 mt-1 block">Fornecida pela plataforma (SRT, VTT ou JSON)</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Modo de Análise</label>
+                        <select id="modeSelect" class="w-full bg-slate-900/80 border border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                            <option value="accurate">Accurate (Alta Precisão Harmônica)</option>
+                            <option value="fast">Fast (Análise Rápida)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Exibição dos Acordes</label>
+                        <select id="displayModeSelect" class="w-full bg-slate-900/80 border border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                            <option value="simple">Simple (Tríades: C, G, Am, F)</option>
+                            <option value="intermediate">Intermediate (Cmaj7, G/B, Am7)</option>
+                            <option value="advanced">Advanced (Cmaj7/G, G6(9), Am7(11))</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2">
+                    <i class="fas fa-bolt"></i> ANALISAR MÚSICA & GERAR CIFRA
+                </button>
+            </form>
+        </div>
+
+        <!-- Progress Box -->
+        <div id="progressCard" class="hidden bg-slate-800/80 border border-slate-700/60 rounded-3xl p-6 shadow-xl mb-8">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-spinner fa-spin text-indigo-400"></i>
+                    <span id="stepDesc" class="text-sm font-semibold text-slate-200">Iniciando análise...</span>
+                </div>
+                <span id="progressPct" class="text-sm font-bold text-indigo-400">0%</span>
+            </div>
+            <div class="w-full bg-slate-900 rounded-full h-3 overflow-hidden border border-slate-700">
+                <div id="progressBar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Results Card -->
+        <div id="resultsCard" class="hidden space-y-6">
+            <!-- KPIs -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-4 text-center">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Tonalidade / Tom</span>
+                    <div id="kpiKey" class="text-2xl font-black text-indigo-400 mt-1">-</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-4 text-center">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Modo</span>
+                    <div id="kpiMode" class="text-2xl font-black text-white mt-1">-</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-4 text-center">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Andamento (BPM)</span>
+                    <div id="kpiBpm" class="text-2xl font-black text-amber-400 mt-1">-</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-2xl p-4 text-center">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Confiança Geral</span>
+                    <div id="kpiConfidence" class="text-2xl font-black text-emerald-400 mt-1">-</div>
+                </div>
+            </div>
+
+            <!-- Content Area with Tabs -->
+            <div class="bg-slate-800/80 border border-slate-700/60 rounded-3xl p-6 shadow-xl">
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4 mb-6">
+                    <div class="flex items-center gap-2">
+                        <button onclick="switchTab('cifra')" id="tabBtn-cifra" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold border border-transparent transition-all active">
+                            <i class="fas fa-align-left mr-1.5"></i> Cifra
+                        </button>
+                        <button onclick="switchTab('acordes')" id="tabBtn-acordes" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold border border-transparent text-slate-400 hover:text-white transition-all">
+                            <i class="fas fa-list-ol mr-1.5"></i> Acordes
+                        </button>
+                        <button onclick="switchTab('resumo')" id="tabBtn-resumo" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold border border-transparent text-slate-400 hover:text-white transition-all">
+                            <i class="fas fa-info-circle mr-1.5"></i> Resumo
+                        </button>
+                        <button onclick="switchTab('json')" id="tabBtn-json" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold border border-transparent text-slate-400 hover:text-white transition-all">
+                            <i class="fas fa-code mr-1.5"></i> JSON
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="copyCifra()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200">
+                            <i class="far fa-copy mr-1"></i> Copiar
+                        </button>
+                        <button onclick="downloadFile('txt')" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200">
+                            <i class="fas fa-file-alt mr-1"></i> TXT
+                        </button>
+                        <button onclick="downloadFile('md')" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200">
+                            <i class="fab fa-markdown mr-1"></i> MD
+                        </button>
+                        <button onclick="downloadFile('pdf')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-md">
+                            <i class="fas fa-file-pdf mr-1"></i> PDF
+                        </button>
+                        <button onclick="downloadFile('json')" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200">
+                            <i class="fas fa-file-code mr-1"></i> JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab: Cifra -->
+                <div id="tabContent-cifra">
+                    <pre id="cifraText" class="font-mono-chord text-sm leading-relaxed p-4 bg-slate-950/70 border border-slate-800 rounded-2xl overflow-x-auto text-slate-100 whitespace-pre"></pre>
+                </div>
+
+                <!-- Tab: Acordes -->
+                <div id="tabContent-acordes" class="hidden overflow-x-auto">
+                    <table class="w-full text-xs text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 text-slate-400 font-bold uppercase">
+                                <th class="py-2.5 px-3">Início</th>
+                                <th class="py-2.5 px-3">Fim</th>
+                                <th class="py-2.5 px-3">Duração</th>
+                                <th class="py-2.5 px-3">Acorde</th>
+                                <th class="py-2.5 px-3">Grau</th>
+                                <th class="py-2.5 px-3">Confiança</th>
+                            </tr>
+                        </thead>
+                        <tbody id="chordsTableBody" class="divide-y divide-slate-800 font-mono text-slate-200"></tbody>
+                    </table>
+                </div>
+
+                <!-- Tab: Resumo -->
+                <div id="tabContent-resumo" class="hidden space-y-4 text-xs text-slate-300">
+                    <div id="summaryDetails" class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 space-y-2"></div>
+                </div>
+
+                <!-- Tab: JSON -->
+                <div id="tabContent-json" class="hidden">
+                    <pre id="jsonViewer" class="font-mono text-xs p-4 bg-slate-950/70 border border-slate-800 rounded-2xl overflow-x-auto text-emerald-400 max-h-[500px]"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentAnalysisId = null;
+        let currentResult = null;
+
+        document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const audioInput = document.getElementById('audioInput');
+            const subtitleInput = document.getElementById('subtitleInput');
+            const mode = document.getElementById('modeSelect').value;
+            const displayMode = document.getElementById('displayModeSelect').value;
+
+            if (!audioInput.files[0]) return;
+
+            const formData = new FormData();
+            formData.append('audio', audioInput.files[0]);
+            if (subtitleInput.files[0]) {
+                formData.append('subtitle', subtitleInput.files[0]);
+            }
+            formData.append('mode', mode);
+            formData.append('display_mode', displayMode);
+
+            document.getElementById('progressCard').classList.remove('hidden');
+            document.getElementById('resultsCard').classList.add('hidden');
+            document.getElementById('submitBtn').disabled = true;
+
+            try {
+                const res = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await res.json();
+                currentAnalysisId = data.analysis_id;
+                pollStatus(currentAnalysisId);
+            } catch (err) {
+                alert('Erro ao enviar áudio: ' + err.message);
+                document.getElementById('submitBtn').disabled = false;
+                document.getElementById('progressCard').classList.add('hidden');
+            }
+        });
+
+        async function pollStatus(id) {
+            const timer = setInterval(async () => {
+                try {
+                    const res = await fetch(`/analyze/${id}/status`);
+                    const st = await res.json();
+                    
+                    document.getElementById('progressBar').style.width = st.progress + '%';
+                    document.getElementById('progressPct').innerText = st.progress + '%';
+                    document.getElementById('stepDesc').innerText = st.current_step || 'Processando...';
+
+                    if (st.status === 'completed') {
+                        clearInterval(timer);
+                        loadResult(id);
+                    } else if (st.status === 'failed') {
+                        clearInterval(timer);
+                        alert('Falha no processamento: ' + st.error);
+                        document.getElementById('submitBtn').disabled = false;
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            }, 1000);
+        }
+
+        async function loadResult(id) {
+            try {
+                const res = await fetch(`/analyze/${id}`);
+                const data = await res.json();
+                currentResult = data;
+
+                document.getElementById('kpiKey').innerText = data.music.key;
+                document.getElementById('kpiMode').innerText = data.music.mode === 'major' ? 'Maior' : 'Menor';
+                document.getElementById('kpiBpm').innerText = Math.round(data.music.bpm);
+                document.getElementById('kpiConfidence').innerText = Math.round((data.quality?.overall_confidence || 0.85) * 100) + '%';
+
+                document.getElementById('cifraText').innerText = data.chord_sheet?.raw_text || 'Sem cifra disponível.';
+                document.getElementById('jsonViewer').innerText = JSON.stringify(data, null, 2);
+
+                // Preenche tabela de acordes
+                const tbody = document.getElementById('chordsTableBody');
+                tbody.innerHTML = '';
+                (data.chords || []).forEach(c => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="py-2 px-3">${c.start.toFixed(2)}s</td>
+                        <td class="py-2 px-3">${c.end.toFixed(2)}s</td>
+                        <td class="py-2 px-3">${c.duration.toFixed(2)}s</td>
+                        <td class="py-2 px-3 font-bold text-indigo-400">${c.normalized_chord}</td>
+                        <td class="py-2 px-3 text-amber-400 font-bold">${c.degree || '-'}</td>
+                        <td class="py-2 px-3">${Math.round(c.confidence * 100)}%</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Preenche resumo
+                document.getElementById('summaryDetails').innerHTML = `
+                    <p><b>Arquivo:</b> ${data.file.name} (${data.file.duration}s)</p>
+                    <p><b>Sample Rate:</b> ${data.file.sample_rate} Hz | <b>Canais:</b> ${data.file.channels}</p>
+                    <p><b>Motor de Acordes:</b> ${data.processing.chord_detector}</p>
+                    <p><b>Tempo de Processamento:</b> ${data.processing.processing_time_seconds}s</p>
+                `;
+
+                document.getElementById('progressCard').classList.add('hidden');
+                document.getElementById('resultsCard').classList.remove('hidden');
+                document.getElementById('submitBtn').disabled = false;
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function switchTab(tabName) {
+            ['cifra', 'acordes', 'resumo', 'json'].forEach(t => {
+                document.getElementById(`tabContent-${t}`).classList.add('hidden');
+                document.getElementById(`tabBtn-${t}`).classList.remove('active', 'text-indigo-400', 'bg-indigo-500/10');
+            });
+            document.getElementById(`tabContent-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tabBtn-${tabName}`).classList.add('active', 'text-indigo-400', 'bg-indigo-500/10');
+        }
+
+        function copyCifra() {
+            if (!currentResult?.chord_sheet?.raw_text) return;
+            navigator.clipboard.writeText(currentResult.chord_sheet.raw_text);
+            alert('Cifra copiada para a área de transferência!');
+        }
+
+        function downloadFile(format) {
+            if (!currentAnalysisId) return;
+            window.open(`/analyze/${currentAnalysisId}/chord-sheet?format=${format}`, '_blank');
+        }
+    </script>
+</body>
+</html>

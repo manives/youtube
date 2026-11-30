@@ -1,0 +1,41 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: compositortop_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www/html
+      - ./php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      - ./apache.conf:/etc/apache2/sites-available/000-default.conf:ro
+    networks:
+      - compositortop_network
+    environment:
+      - PHP_OPCACHE_ENABLE=1
+      - PHP_OPCACHE_MEMORY_CONSUMPTION=128
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  mysql:
+    image: mysql:8.0
+    container_name: compositortop_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: compositortop_local
+      MYSQL_USER: compositortop_user
+      MYSQL_PASSWORD: local123
+      MYSQL_ROOT_PASSWORD: local123
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./mysql-data:/var/lib/mysql
+    networks:
+      - compositortop_network
+
+networks:
+  compositortop_network:
+    driver: bridge

@@ -1,0 +1,841 @@
+@extends('layouts.app')
+
+@section('title', 'Gerenciar Músicas - ' . $project->name)
+
+@section('head')
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+@endsection
+
+<!-- Meta tag para CSRF token -->
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+<!-- CSS customizado -->
+<style>
+.card-shadow-custom {
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: none;
+}
+
+.table-custom {
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.table-custom thead th {
+    background: #f8f9fa;
+    border: none;
+    font-weight: 600;
+    color: #495057;
+    padding: 1rem;
+}
+
+.table-custom tbody td {
+    border: none;
+    padding: 1rem;
+    vertical-align: middle;
+}
+
+.table-custom tbody tr:hover {
+    background: #f8f9fa;
+}
+
+.status-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.filter-section {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.sortable-header {
+    cursor: pointer;
+    user-select: none;
+}
+
+.sortable-header:hover {
+    background: #e9ecef;
+}
+
+.sort-icon {
+    margin-left: 0.5rem;
+    opacity: 0.5;
+}
+
+.sort-icon.active {
+    opacity: 1;
+}
+
+.music-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+}
+
+.loading-spinner {
+    display: none;
+}
+
+.loading-spinner.show {
+    display: inline-block;
+}
+</style>
+
+@section('content')
+<div class="container">
+    <!-- Cabeçalho -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">
+                <i class="fas fa-music me-2"></i>Gerenciar Músicas
+            </h1>
+            <p class="text-muted mb-0">{{ $project->name }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('admin.project-settings.edit', $project->id) }}" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i>Voltar às Configurações
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openAddMusicModal()">
+                <i class="fas fa-plus me-1"></i>Adicionar Música
+            </button>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filter-section">
+        <div class="row">
+            <div class="col-md-3">
+                <label class="form-label">Título</label>
+                <input type="text" class="form-control" id="filter-title" placeholder="Buscar por título...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Artista</label>
+                <input type="text" class="form-control" id="filter-artist" placeholder="Buscar por artista...">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Categoria</label>
+                <select class="form-select" id="filter-category">
+                    <option value="">Todas as categorias</option>
+                    @foreach($categories as $category)
+                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select class="form-select" id="filter-status">
+                    <option value="">Todos os status</option>
+                    <option value="active">Ativo</option>
+                    <option value="inactive">Inativo</option>
+                    <option value="featured">Destaque</option>
+                    <option value="landing">Landing Page</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="button" class="btn btn-outline-primary w-100" onclick="applyFilters()">
+                    <i class="fas fa-search me-1"></i>Filtrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela de Músicas -->
+    <div class="card card-shadow-custom">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-custom mb-0">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-column="id" data-direction="asc">
+                                ID <i class="fas fa-sort sort-icon"></i>
+                            </th>
+                            <th class="sortable-header" data-column="title" data-direction="asc">
+                                Título <i class="fas fa-sort sort-icon"></i>
+                            </th>
+                            <th class="sortable-header" data-column="artist" data-direction="asc">
+                                Artista <i class="fas fa-sort sort-icon"></i>
+                            </th>
+                            <th>Categorias</th>
+                            <th class="sortable-header" data-column="duration" data-direction="asc">
+                                Duração <i class="fas fa-sort sort-icon"></i>
+                            </th>
+                            <th>Status</th>
+                            <th class="sortable-header" data-column="created_at" data-direction="desc">
+                                Criado em <i class="fas fa-sort sort-icon"></i>
+                            </th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="music-tracks-table-body">
+                        <tr>
+                            <td colspan="8" class="text-center">
+                                <div class="loading-spinner">
+                                    <i class="fas fa-spinner fa-spin me-2"></i>Carregando músicas...
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paginação -->
+    <div class="mt-3">
+        <nav aria-label="Paginação das músicas">
+            <ul class="pagination justify-content-center" id="pagination-container">
+                <!-- Paginação será carregada via JavaScript -->
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<!-- Modal para Adicionar/Editar Música -->
+<div class="modal fade" id="musicModal" tabindex="-1" aria-labelledby="musicModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="musicModalLabel">Adicionar Nova Música</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="musicForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="row">
+                        <!-- Informações Básicas -->
+                        <div class="col-md-6">
+                            <h6 class="text-primary mb-3">
+                                <i class="fas fa-info-circle me-2"></i>Informações Básicas
+                            </h6>
+                            
+                            <div class="mb-3">
+                                <label for="title" class="form-label">Título <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="title" name="title" required>
+                            </div>
+                            
+                            
+                            <div class="mb-3">
+                                <label for="composers" class="form-label">Compositores</label>
+                                <div id="composers-container">
+                                    <div class="composer-input-group mb-2">
+                                        <select class="form-select composer-select" name="composers[]" data-placeholder="Selecione um compositor">
+                                            <option value="">Selecione um compositor</option>
+                                        </select>
+                                        <button type="button" class="btn btn-outline-danger btn-sm remove-composer" style="display: none;">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="add-composer">
+                                    <i class="fas fa-plus me-1"></i>Adicionar Compositor
+                                </button>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="duration" class="form-label">Duração</label>
+                                <input type="text" class="form-control" id="duration" name="duration" placeholder="Ex: 3:45" readonly>
+                                <div class="form-text">Será extraída automaticamente do arquivo de áudio</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="audio_file" class="form-label">Arquivo de Áudio <span class="text-danger">*</span></label>
+                                <input type="file" class="form-control" id="audio_file" name="audio_file" accept="audio/*" required>
+                                <div class="form-text">Formatos aceitos: MP3, WAV, OGG, M4A (máx. 10MB)</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="cover_image" class="form-label">Capa da Música</label>
+                                <input type="file" class="form-control" id="cover_image" name="cover_image" accept="image/*">
+                                <div class="form-text">Formatos aceitos: JPEG, PNG, JPG, GIF (máx. 2MB)</div>
+                            </div>
+                            
+                            <!-- Categorias -->
+                            <div class="mt-4">
+                                <h6 class="text-primary mb-3">
+                                    <i class="fas fa-tags me-2"></i>Categorias Musicais
+                                </h6>
+                                
+                                <div class="mb-3">
+                                    <label for="main_genre" class="form-label">Gênero Principal</label>
+                                    <select class="form-select" id="main_genre" name="main_genre">
+                                        <option value="">Selecione um gênero principal</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="subgenres" class="form-label">Subgêneros</label>
+                                    <div id="subgenres-container">
+                                        <div class="form-text">Selecione primeiro um gênero principal</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Configurações -->
+                            <div class="mt-4">
+                                <h6 class="text-primary mb-3">
+                                    <i class="fas fa-cog me-2"></i>Configurações
+                                </h6>
+                                
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                                            <label class="form-check-label" for="is_active">
+                                                Música Ativa
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="is_featured" name="is_featured">
+                                            <label class="form-check-label" for="is_featured">
+                                                Música em Destaque
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="show_on_landing" name="show_on_landing">
+                                            <label class="form-check-label" for="show_on_landing">
+                                                Exibir na Landing Page
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Campo da letra do lado direito -->
+                        <div class="col-md-6">
+                            <h6 class="text-primary mb-3">
+                                <i class="fas fa-music me-2"></i>Letra da Música
+                            </h6>
+                            
+                            <div class="mb-3">
+                                <label for="lyrics" class="form-label">Letra da Música</label>
+                                <textarea class="form-control" id="lyrics" name="lyrics" rows="20" placeholder="Digite a letra da música..."></textarea>
+                            </div>
+                        </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Salvar Música
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentPage = 1;
+let currentSortColumn = 'created_at';
+let currentSortDirection = 'desc';
+let currentFilters = {};
+
+// Carregar músicas ao inicializar
+document.addEventListener('DOMContentLoaded', function() {
+    loadMusicTracks();
+    setupEventListeners();
+    
+    // Gerenciar compositores
+    document.getElementById('add-composer').addEventListener('click', function() {
+        const container = document.getElementById('composers-container');
+        const composerGroup = document.createElement('div');
+        composerGroup.className = 'composer-input-group mb-2';
+        composerGroup.innerHTML = `
+            <select class="form-select composer-select" name="composers[]" data-placeholder="Selecione um compositor">
+                <option value="">Selecione um compositor</option>
+            </select>
+            <button type="button" class="btn btn-outline-danger btn-sm remove-composer">
+                <i class="fas fa-trash"></i>
+            </button>
+        `;
+        container.appendChild(composerGroup);
+        
+        // Carregar compositores no novo select e inicializar Select2
+        const newSelect = composerGroup.querySelector('.composer-select');
+        loadComposers(newSelect);
+        initializeSelect2(newSelect);
+        updateComposerButtons();
+    });
+    
+    // Remover compositor
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.remove-composer')) {
+            e.target.closest('.composer-input-group').remove();
+            updateComposerButtons();
+        }
+    });
+    
+    function updateComposerButtons() {
+        const composerGroups = document.querySelectorAll('.composer-input-group');
+        composerGroups.forEach(group => {
+            const removeBtn = group.querySelector('.remove-composer');
+            removeBtn.style.display = composerGroups.length > 1 ? 'inline-block' : 'none';
+        });
+    }
+    
+    // Carregar compositores da plataforma
+    function loadComposers(selectElement) {
+        fetch('/admin/users/composers')
+            .then(response => response.json())
+            .then(data => {
+                data.forEach(composer => {
+                    const option = document.createElement('option');
+                    option.value = composer.name;
+                    option.textContent = composer.name;
+                    selectElement.appendChild(option);
+                });
+            })
+            .catch(error => console.error('Erro ao carregar compositores:', error));
+    }
+    
+    // Extrair duração do áudio em JavaScript
+    document.getElementById('audio_file').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const audio = new Audio();
+            const objectURL = URL.createObjectURL(file);
+            
+            audio.addEventListener('loadedmetadata', function() {
+                const duration = audio.duration;
+                const minutes = Math.floor(duration / 60);
+                const seconds = Math.floor(duration % 60);
+                const formattedDuration = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                
+                document.getElementById('duration').value = formattedDuration;
+                URL.revokeObjectURL(objectURL);
+            });
+            
+            audio.src = objectURL;
+        }
+    });
+    
+    // Carregar gêneros principais
+    function loadMainGenres() {
+        fetch('/admin/music-categories/main-genres')
+            .then(response => response.json())
+            .then(data => {
+                const select = document.getElementById('main_genre');
+                select.innerHTML = '<option value="">Selecione um gênero principal</option>';
+                data.forEach(genre => {
+                    const option = document.createElement('option');
+                    option.value = genre.id;
+                    option.textContent = genre.name;
+                    select.appendChild(option);
+                });
+            })
+            .catch(error => console.error('Erro ao carregar gêneros:', error));
+    }
+    
+    // Carregar subgêneros
+    document.getElementById('main_genre').addEventListener('change', function() {
+        const mainGenreId = this.value;
+        const container = document.getElementById('subgenres-container');
+        
+        if (!mainGenreId) {
+            container.innerHTML = '<div class="form-text">Selecione primeiro um gênero principal</div>';
+            return;
+        }
+        
+        fetch(`/admin/music-categories/${mainGenreId}/subgenres`)
+            .then(response => response.json())
+            .then(data => {
+                container.innerHTML = '';
+                if (data.length === 0) {
+                    container.innerHTML = '<div class="form-text">Nenhum subgênero disponível</div>';
+                    return;
+                }
+                data.forEach(subgenre => {
+                    const checkbox = document.createElement('div');
+                    checkbox.className = 'form-check';
+                    checkbox.innerHTML = `
+                        <input class="form-check-input" type="checkbox" name="categories[]" value="${subgenre.id}" id="subgenre_${subgenre.id}">
+                        <label class="form-check-label" for="subgenre_${subgenre.id}">
+                            ${subgenre.name}
+                        </label>
+                    `;
+                    container.appendChild(checkbox);
+                });
+            })
+            .catch(error => console.error('Erro ao carregar subgêneros:', error));
+    });
+    
+    loadMainGenres();
+    
+    // Carregar compositores no primeiro select
+    const firstComposerSelect = document.querySelector('.composer-select');
+    if (firstComposerSelect) {
+        loadComposers(firstComposerSelect);
+        initializeSelect2(firstComposerSelect);
+    }
+});
+
+// Inicializar Select2 com autocomplete
+function initializeSelect2(selectElement) {
+    $(selectElement).select2({
+        placeholder: 'Selecione um compositor',
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: function() {
+                return "Nenhum compositor encontrado";
+            },
+            searching: function() {
+                return "Buscando...";
+            }
+        }
+    });
+}
+
+// Inicializar Select2 com autocomplete
+function initializeSelect2(selectElement) {
+    $(selectElement).select2({
+        placeholder: 'Selecione um compositor',
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: function() {
+                return "Nenhum compositor encontrado";
+            },
+            searching: function() {
+                return "Buscando...";
+            }
+        }
+    });
+}
+
+});
+
+// Configurar event listeners
+function setupEventListeners() {
+    // Ordenação por colunas
+    document.querySelectorAll('.sortable-header').forEach(header => {
+        header.addEventListener('click', function() {
+            const column = this.dataset.column;
+            const direction = this.dataset.direction === 'asc' ? 'desc' : 'asc';
+            
+            // Atualizar ícones
+            document.querySelectorAll('.sort-icon').forEach(icon => {
+                icon.classList.remove('active');
+            });
+            this.querySelector('.sort-icon').classList.add('active');
+            
+            // Atualizar direção
+            this.dataset.direction = direction;
+            
+            // Aplicar ordenação
+            currentSortColumn = column;
+            currentSortDirection = direction;
+            loadMusicTracks();
+        });
+    });
+    
+    // Filtros
+    document.getElementById('filter-title').addEventListener('keyup', function(e) {
+        if (e.key === 'Enter') applyFilters();
+    });
+    
+    document.getElementById('filter-artist').addEventListener('keyup', function(e) {
+        if (e.key === 'Enter') applyFilters();
+    });
+    
+    // Formulário de música
+    document.getElementById('musicForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        saveMusic();
+    });
+}
+
+// Carregar músicas
+function loadMusicTracks() {
+    const projectId = {{ $project->id }};
+    const params = new URLSearchParams({
+        page: currentPage,
+        sort_column: currentSortColumn,
+        sort_direction: currentSortDirection,
+        ...currentFilters
+    });
+    
+    fetch(`/admin/projects/${projectId}/music?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                renderMusicTracks(data.data);
+                renderPagination(data);
+            }
+        })
+        .catch(error => {
+            console.error('Erro ao carregar músicas:', error);
+        });
+}
+
+// Renderizar músicas na tabela
+function renderMusicTracks(tracks) {
+    const tbody = document.getElementById('music-tracks-table-body');
+    
+    if (tracks.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="text-center text-muted">
+                    <i class="fas fa-music me-2"></i>Nenhuma música encontrada
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = tracks.map(track => `
+        <tr>
+            <td>${track.id}</td>
+            <td><strong>${track.title}</strong></td>
+            <td>${track.artist || '-'}</td>
+            <td>
+                ${track.categories && track.categories.length > 0 ? 
+                    track.categories.map(cat => `<span class="badge bg-secondary me-1">${cat.name}</span>`).join('') : 
+                    '<span class="text-muted">-</span>'
+                }
+            </td>
+            <td>${track.duration || '-'}</td>
+            <td>
+                ${track.is_active ? '<span class="badge bg-success status-badge">Ativo</span>' : '<span class="badge bg-secondary status-badge">Inativo</span>'}
+                ${track.is_featured ? '<span class="badge bg-warning status-badge ms-1">Destaque</span>' : ''}
+                ${track.show_on_landing ? '<span class="badge bg-info status-badge ms-1">Landing</span>' : ''}
+            </td>
+            <td>${new Date(track.created_at).toLocaleDateString('pt-BR')}</td>
+            <td>
+                <div class="music-actions">
+                    <button class="btn btn-sm btn-outline-primary" onclick="editMusic(${track.id})" title="Editar">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteMusic(${track.id})" title="Excluir">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+// Renderizar paginação
+function renderPagination(data) {
+    const container = document.getElementById('pagination-container');
+    
+    if (data.last_page <= 1) {
+        container.innerHTML = '';
+        return;
+    }
+    
+    let pagination = '';
+    
+    // Botão anterior
+    if (data.current_page > 1) {
+        pagination += `
+            <li class="page-item">
+                <a class="page-link" href="#" onclick="changePage(${data.current_page - 1})">Anterior</a>
+            </li>
+        `;
+    }
+    
+    // Páginas
+    for (let i = 1; i <= data.last_page; i++) {
+        if (i === data.current_page) {
+            pagination += `
+                <li class="page-item active">
+                    <span class="page-link">${i}</span>
+                </li>
+            `;
+        } else {
+            pagination += `
+                <li class="page-item">
+                    <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                </li>
+            `;
+        }
+    }
+    
+    // Botão próximo
+    if (data.current_page < data.last_page) {
+        pagination += `
+            <li class="page-item">
+                <a class="page-link" href="#" onclick="changePage(${data.current_page + 1})">Próximo</a>
+            </li>
+        `;
+    }
+    
+    container.innerHTML = pagination;
+}
+
+// Mudar página
+function changePage(page) {
+    currentPage = page;
+    loadMusicTracks();
+}
+
+// Aplicar filtros
+function applyFilters() {
+    currentFilters = {
+        filter_title: document.getElementById('filter-title').value,
+        filter_artist: document.getElementById('filter-artist').value,
+        filter_category: document.getElementById('filter-category').value,
+        filter_status: document.getElementById('filter-status').value
+    };
+    
+    // Remover filtros vazios
+    Object.keys(currentFilters).forEach(key => {
+        if (!currentFilters[key]) {
+            delete currentFilters[key];
+        }
+    });
+    
+    currentPage = 1;
+    loadMusicTracks();
+}
+
+// Abrir modal para adicionar música
+function openAddMusicModal() {
+    document.getElementById('musicModalLabel').textContent = 'Adicionar Nova Música';
+    document.getElementById('musicForm').reset();
+    document.getElementById('is_active').checked = true;
+    
+    // Limpar compositores
+    const composersContainer = document.getElementById('composers-container');
+    composersContainer.innerHTML = `
+        <div class="composer-input-group mb-2">
+            <select class="form-select composer-select" name="composers[]" data-placeholder="Selecione um compositor">
+                <option value="">Selecione um compositor</option>
+            </select>
+            <button type="button" class="btn btn-outline-danger btn-sm remove-composer" style="display: none;">
+                <i class="fas fa-trash"></i>
+            </button>
+        </div>
+    `;
+    
+    // Carregar compositores e inicializar Select2
+    const firstSelect = composersContainer.querySelector('.composer-select');
+    loadComposers(firstSelect);
+    initializeSelect2(firstSelect);
+    
+    // Limpar gêneros
+    document.getElementById('main_genre').value = '';
+    document.getElementById('subgenres-container').innerHTML = '<div class="form-text">Selecione primeiro um gênero principal</div>';
+    
+    const modal = new bootstrap.Modal(document.getElementById('musicModal'));
+    modal.show();
+}
+
+// Editar música
+function editMusic(musicId) {
+    // Implementar edição
+    console.log('Editar música:', musicId);
+}
+
+// Excluir música
+function deleteMusic(musicId) {
+    if (confirm('Tem certeza que deseja excluir esta música?')) {
+        const projectId = {{ $project->id }};
+        
+        fetch(`/admin/projects/${projectId}/music/${musicId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadMusicTracks();
+                alert('Música excluída com sucesso!');
+            } else {
+                alert('Erro ao excluir música: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erro ao excluir música:', error);
+            alert('Erro ao excluir música');
+        });
+    }
+}
+
+// Salvar música
+function saveMusic() {
+    const projectId = {{ $project->id }};
+    const formData = new FormData(document.getElementById('musicForm'));
+    
+    // Converter checkboxes para boolean
+    formData.set('is_active', document.getElementById('is_active').checked);
+    formData.set('is_featured', document.getElementById('is_featured').checked);
+    formData.set('show_on_landing', document.getElementById('show_on_landing').checked);
+    
+    fetch(`/admin/projects/${projectId}/music`, {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('musicModal')).hide();
+            loadMusicTracks();
+            alert('Música salva com sucesso!');
+        } else {
+            alert('Erro ao salvar música: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erro ao salvar música:', error);
+        alert('Erro ao salvar música');
+    });
+}
+
+// Inicializar Select2 com autocomplete
+function initializeSelect2(selectElement) {
+    $(selectElement).select2({
+        placeholder: 'Selecione um compositor',
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: function() {
+                return "Nenhum compositor encontrado";
+            },
+            searching: function() {
+                return "Buscando...";
+            }
+        }
+    });
+}
+
+// Inicializar Select2 com autocomplete
+function initializeSelect2(selectElement) {
+    $(selectElement).select2({
+        placeholder: 'Selecione um compositor',
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: function() {
+                return "Nenhum compositor encontrado";
+            },
+            searching: function() {
+                return "Buscando...";
+            }
+        }
+    });
+}
+</script>
+
+<!-- jQuery (necessário para Select2) -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- Select2 JavaScript -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+@endsection

@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /contrato-de-liberacao-musical
+Allow: /criar-video-para-musica
+Allow: /blog
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /storage/
+Allow: /storage/campaign-arts/shares/
+Allow: /storage/topmidia-images/
+Allow: /storage/music-covers/
+Allow: /storage/profile-photos/
+Sitemap: https://compositor.top/sitemap.xml

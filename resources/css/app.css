@@ -1,0 +1,603 @@
+@import url('https://fonts.googleapis.com/css2?family=Agbalumo&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Great+Vibes&family=Montserrat:wght@600;700;800;900&family=Playball&display=swap');
+
+@font-face {
+    font-family: 'Bravura';
+    src: url('../fonts/bravura/Bravura.woff2') format('woff2'),
+         url('../fonts/bravura/Bravura.otf') format('opentype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'BravuraText';
+    src: url('../fonts/bravura/BravuraText.woff2') format('woff2'),
+         url('../fonts/bravura/BravuraText.otf') format('opentype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Playball';
+    src: url('../fonts/Playball.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Sunset Brush';
+    src: url('../fonts/SunsetBrush.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Sunset Brush Font';
+    src: url('../fonts/SunsetBrush.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.{js,jsx,ts,tsx}';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* Global Cursor Settings */
+button, 
+[role="button"],
+a,
+select,
+input[type="submit"],
+input[type="button"],
+input[type="checkbox"],
+input[type="radio"],
+.cursor-pointer {
+    cursor: pointer !important;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.15s ease !important;
+}
+
+label:not(.cursor-pointer) {
+    cursor: default !important;
+}
+
+/* Standardized Focus & Border Styles for Form Inputs */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="color"]),
+textarea,
+select {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="color"]):not(.border-none):not(.bg-transparent):not(.dark-input):not(.cifra-chord-input):not(.dark-field):focus,
+textarea:not(.border-none):not(.bg-transparent):not(.dark-input):not(.cifra-chord-input):not(.dark-field):focus,
+select:not(.border-none):not(.bg-transparent):not(.dark-input):not(.cifra-chord-input):not(.dark-field):focus {
+    outline: none !important;
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12) !important;
+    background-color: #ffffff !important;
+}
+
+/* Dark Theme Form Inputs (e.g. TopMidia Studio) */
+.dark-input,
+.dark-input:focus,
+.dark-input:active {
+    background-color: rgb(30 41 59 / 0.95) !important;
+    color: #ffffff !important;
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25) !important;
+}
+
+/* Cifra Chord Input: Dark background with vibrant high-contrast amber text */
+.cifra-chord-input,
+.cifra-chord-input:focus,
+.cifra-chord-input:active {
+    background-color: #020617 !important;
+    color: #fde047 !important;
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35) !important;
+    caret-color: #fde047 !important;
+}
+
+/* ==========================================================================
+   Standardized Select Dropdown Chevron (17px right margin - shifted 10px left)
+   Solves arrow clipping on rounded-2xl / rounded-xl selects across the platform
+   ========================================================================== */
+select:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow):not(.border-none):not(.bg-transparent):not(.pro-cp-format-select) {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none'%3E%3Cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M1 1.5L6 6.5L11 1.5'/%3E%3C/svg%3E") !important;
+    background-position: right 17px center !important;
+    background-repeat: no-repeat !important;
+    background-size: 12px 8px !important;
+    padding-right: 40px !important;
+}
+
+select.text-indigo-600:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow),
+select.text-indigo-500:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none'%3E%3Cpath stroke='%234f46e5' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M1 1.5L6 6.5L11 1.5'/%3E%3C/svg%3E") !important;
+}
+
+select.text-emerald-600:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow),
+select.text-emerald-500:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none'%3E%3Cpath stroke='%23059669' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M1 1.5L6 6.5L11 1.5'/%3E%3C/svg%3E") !important;
+}
+
+.dark select:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow):not(.border-none):not(.bg-transparent):not(.pro-cp-format-select),
+select.dark-input:not([multiple]):not([size]):not(.appearance-none):not(.no-custom-arrow) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M1 1.5L6 6.5L11 1.5'/%3E%3C/svg%3E") !important;
+}
+
+
+/* Error State Focus */
+input.border-rose-300:focus,
+input.border-rose-500:focus,
+input.border-red-500:focus,
+textarea.border-rose-300:focus,
+textarea.border-rose-500:focus,
+textarea.border-red-500:focus {
+    border-color: #f43f5e !important;
+    box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.15) !important;
+}
+
+/* Click Feedback (Mãozinha Clicando) */
+button:active, 
+a:active, 
+[role="button"]:active,
+input[type="submit"]:active,
+input[type="button"]:active,
+.cursor-pointer:active {
+    transform: scale(0.96) !important;
+    cursor: grabbing !important; /* Simula a mão fechando no clique */
+    filter: brightness(0.9) !important;
+}
+
+/* Prevent scaling on container cards and lists */
+.no-scale,
+.no-scale:active {
+    transform: none !important;
+    filter: none !important;
+}
+
+/* SweetAlert2 Premium Customization */
+.swal2-container, div.swal2-container {
+    z-index: 10000000 !important;
+}
+
+.swal2-popup {
+    border-radius: 28px !important;
+    font-family: 'Instrument Sans', sans-serif !important;
+}
+
+.swal2-styled.swal2-confirm, 
+.swal2-styled.swal2-cancel {
+    border-radius: 999px !important;
+    padding: 12px 32px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    font-size: 13px !important;
+}
+
+.swal2-input,
+.swal2-file,
+.swal2-textarea,
+.swal2-select,
+div.swal2-container .swal2-input,
+div.swal2-container .swal2-file,
+div.swal2-container .swal2-textarea,
+div.swal2-container .swal2-select {
+    border-radius: 16px !important;
+    border: 1px solid #cbd5e1 !important;
+    font-size: 14px !important;
+    padding: 10px 18px !important;
+    height: 48px !important;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+    transition: all 0.2s ease-in-out !important;
+}
+
+div.swal2-container .swal2-textarea {
+    height: auto !important;
+    min-height: 80px !important;
+}
+
+.swal2-input:focus,
+.swal2-textarea:focus,
+.swal2-select:focus,
+div.swal2-container .swal2-input:focus,
+div.swal2-container .swal2-textarea:focus,
+div.swal2-container .swal2-select:focus {
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15) !important;
+    outline: none !important;
+}
+
+/* Scanner Animation for PIX Checkout */
+@keyframes scan {
+    0% { transform: translateY(0); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(185px); opacity: 0; }
+}
+
+@keyframes pulse-soft {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.96); opacity: 0.93; }
+}
+
+.animate-scan {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(to right, transparent, #6366f1, #a855f7, transparent);
+    box-shadow: 0 0 15px #6366f1, 0 0 8px #a855f7;
+    z-index: 10;
+    pointer-events: none;
+    animation: scan 3s linear infinite;
+}
+
+.animate-pulse-soft {
+    animation: pulse-soft 3.5s ease-in-out infinite;
+}
+
+/* Standard Premium Modal Close Button */
+.btn-close-modal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; /* Aumentado ligeiramente para bater com o visual */
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    color: #886adf;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+    border: none;
+    z-index: 50;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    will-change: transform;
+}
+
+.btn-close-modal:hover {
+    background: #ffffff;
+    color: #704ec3;
+    transform: scale(1.1) rotate(90deg);
+    box-shadow: 0 8px 25px rgba(112, 78, 195, 0.25);
+}
+
+.btn-close-modal i {
+    font-size: 16px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+/* Universal X Rotation Animation */
+.btn-close-modal, 
+.hm-close-btn,
+.btn-rotate-x {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.btn-close-modal:hover,
+.hm-close-btn:hover,
+.btn-rotate-x:hover {
+    transform: scale(1.1) rotate(90deg) !important;
+}
+
+.btn-close-modal:active,
+.hm-close-btn:active,
+.btn-rotate-x:active {
+    transform: scale(0.9) rotate(90deg) !important;
+}
+
+/* Agbalumo Font & Floating Nav Styles */
+.agbalumo-regular {
+    font-family: "Agbalumo", system-ui, sans-serif !important;
+    font-weight: 400;
+    font-style: normal;
+}
+
+.floating-nav-capsule {
+    background: rgba(255, 255, 255, 0.45) !important;
+    background-color: rgba(255, 255, 255, 0.45) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* CSS Isolation for Plug-and-Play Auth Components */
+.auth-isolated-root {
+    all: unset; /* Reset most properties */
+    display: block;
+    color: #334155; /* Slate-700 fallback */
+    font-family: 'Instrument Sans', sans-serif !important;
+    font-style: normal !important;
+    text-transform: none !important;
+    text-align: left;
+    line-height: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.auth-isolated-root *, 
+.auth-isolated-root *::before, 
+.auth-isolated-root *::after {
+    box-sizing: border-box;
+    text-transform: none !important;
+    font-style: normal !important;
+}
+
+/* Scrollbar Utilities */
+.custom-scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.custom-scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 0px; /* Hide horizontal scrollbar */
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #e2e8f0;
+    border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #cbd5e1;
+}
+
+/* Hide horizontal scrollbar for all browsers while allowing overflow-x for tooltips */
+.custom-scrollbar::-webkit-scrollbar:horizontal {
+    display: none !important;
+    height: 0 !important;
+}
+
+.custom-scrollbar {
+    scrollbar-width: thin; /* For Firefox */
+    scrollbar-color: #e2e8f0 transparent;
+}
+
+/* Legal Content Formatting (Terms, Privacy, etc.) */
+.legal-content {
+    color: #475569; /* slate-600 */
+    font-size: 0.95rem;
+    line-height: 1.6; /* Reduced slightly for better pattern */
+    text-align: left;
+}
+
+.legal-content > *:first-child,
+.legal-content > section:first-child > *:first-child {
+    margin-top: 0 !important;
+}
+
+.legal-content h1, 
+.legal-content h2, 
+.legal-content h3,
+.legal-content h4 {
+    color: #0f172a; /* slate-900 */
+    font-weight: 800;
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+    line-height: 1.2;
+}
+
+.legal-content h1 { font-size: 1.6rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.75rem; }
+.legal-content h2 { font-size: 1.35rem; }
+.legal-content h3 { font-size: 1.15rem; }
+.legal-content h4 { font-size: 1rem; }
+
+.legal-content p {
+    margin-bottom: 1rem; /* Reduced from 1.5rem */
+}
+
+.legal-content strong {
+    color: #1e293b; /* slate-800 */
+    font-weight: 700;
+}
+
+.legal-content ul {
+    list-style-type: disc !important;
+    margin-top: 0.5rem;
+    margin-bottom: 1.25rem;
+    padding-left: 1.5rem !important;
+}
+
+.legal-content ol {
+    list-style-type: decimal !important;
+    margin-top: 0.5rem;
+    margin-bottom: 1.25rem;
+    padding-left: 1.5rem !important;
+}
+
+.legal-content li {
+    margin-bottom: 0.4rem; /* Tightened list items */
+    padding-left: 0.25rem;
+}
+
+.legal-content blockquote {
+    border-left: 4px solid #e2e8f0;
+    padding-left: 1.25rem;
+    font-style: italic;
+    color: #64748b;
+    margin: 1.5rem 0;
+}
+
+/* Fallback for plain text content with line breaks */
+.legal-content-raw {
+    white-space: pre-line;
+}
+
+/* Animated Wave Edge Keyframes */
+@keyframes waveFlow {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-50%); }
+}
+
+.animate-wave-flow {
+    animation: waveFlow 3s linear infinite !important;
+}
+
+/* Modern Animated Diagonal Stripes Progress Bar */
+@keyframes progressBarStripes {
+    0% { background-position: 0 0; }
+    100% { background-position: -56px 0; }
+}
+
+.animate-stripes {
+    background-image: linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.35) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.35) 50%,
+        rgba(255, 255, 255, 0.35) 75%,
+        transparent 75%,
+        transparent
+    ) !important;
+    background-size: 56px 56px !important;
+    animation: progressBarStripes 1.1s linear infinite !important;
+    will-change: background-position;
+}
+
+/* Karaokê Obstacle Arc Jump Animation */
+@keyframes karaokeObstacleJump {
+    0% {
+        transform: translateY(0) scale(1);
+    }
+    35% {
+        transform: translateY(-24px) scale(1.15);
+    }
+    70% {
+        transform: translateY(-4px) scale(1.05);
+    }
+    100% {
+        transform: translateY(0) scale(1);
+    }
+}
+
+.animate-karaoke-obstacle-jump {
+    animation: karaokeObstacleJump 0.35s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+/* Animated Dots for Platform Logo / Global Loaders */
+@keyframes dotAppear {
+    0%, 100% { opacity: 0.2; transform: scale(0.6); }
+    30%, 70% { opacity: 1; transform: scale(1); }
+}
+.animate-dot-small { animation: dotAppear 2.4s infinite; animation-delay: 0s; }
+.animate-dot-medium-small { animation: dotAppear 2.4s infinite; animation-delay: 0.3s; }
+.animate-dot-medium-large { animation: dotAppear 2.4s infinite; animation-delay: 0.6s; }
+.animate-dot-large { animation: dotAppear 2.4s infinite; animation-delay: 0.9s; }
+
+/* Ocultar botões de Tela Cheia quando executado em modo aplicativo (PWA instalado / Standalone) */
+@media all and (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+    .hide-in-standalone,
+    .hide-in-pwa {
+        display: none !important;
+    }
+}
+
+/* Bloqueador de Rotação Horizontal (Landscape) em Celulares / Dispositivos Móveis */
+.portrait-enforcer-overlay {
+    display: none;
+}
+
+@media screen and (orientation: landscape) and (max-height: 550px) and (pointer: coarse) {
+    .portrait-enforcer-overlay {
+        display: flex !important;
+    }
+}
+
+/* Utilitário para ocultar scrollbars nativas mantendo a rolagem */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Oculta botão nativo de play sobreposto no centro em navegadores WebKit/Chrome Mobile */
+video::-webkit-media-controls-start-playback-button,
+video::-webkit-media-controls-overlay-play-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* Utilitário para ocultar spinners nativos em inputs numéricos */
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+}
+.no-spinner {
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
+}
+
+/* Polyfill para ícones de proporção de formato (FontAwesome Free não possui rectangle-vertical e rectangle-wide) */
+.fa-rectangle-vertical,
+.fa-rectangle-portrait {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 1em !important;
+    height: 1em !important;
+    vertical-align: -0.125em !important;
+    font-style: normal !important;
+}
+.fa-rectangle-vertical::before,
+.fa-rectangle-portrait::before {
+    content: "" !important;
+    display: block !important;
+    width: 0.72em !important;
+    height: 0.94em !important;
+    background-color: currentColor !important;
+    border-radius: 0.16em !important;
+}
+
+.fa-rectangle-wide,
+.fa-rectangle-landscape {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 1.15em !important;
+    height: 1em !important;
+    vertical-align: -0.125em !important;
+    font-style: normal !important;
+}
+.fa-rectangle-wide::before,
+.fa-rectangle-landscape::before {
+    content: "" !important;
+    display: block !important;
+    width: 1.15em !important;
+    height: 0.65em !important;
+    background-color: currentColor !important;
+    border-radius: 0.14em !important;
+}
+

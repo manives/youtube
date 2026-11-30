@@ -1,0 +1,431 @@
+/**
+ * Manipulador de formulário para processamento de pagamento com cartão
+ * Este script corrige os problemas com o processamento de pagamento
+ */
+
+// Inicializar quando o documento estiver pronto
+document.addEventListener('DOMContentLoaded', function() {
+  console.log('Inicializando manipulador de formulário de cartão...');
+  
+  // Configurar manipulador de formulário
+  const form = document.getElementById('form-cartao');
+  if (form) {
+    setupCardFormHandler(form);
+  } else {
+    console.error('Formulário de cartão não encontrado!');
+  }
+});
+
+/**
+ * Configurar manipulador para o formulário de cartão de crédito
+ * @param {HTMLFormElement} form Elemento do formulário
+ */
+function setupCardFormHandler(form) {
+  console.log('Configurando manipulador de formulário de cartão...');
+  
+  // Variável para controlar envios múltiplos
+  let isProcessingPayment = false;
+  
+  // Limpar erros quando o usuário começa a digitar
+  ['cartao-numero', 'cartao-validade', 'cartao-cvv', 'cartao-nome'].forEach(id => {
+    const field = document.getElementById(id);
+    if (field) {
+      field.addEventListener('input', function() {
+        this.classList.remove('is-invalid');
+        const feedback = this.nextElementSibling;
+        if (feedback && feedback.classList.contains('invalid-feedback')) {
+          feedback.style.display = 'none';
+        }
+      });
+    }
+  });
+  
+  // Manipulador de envio do formulário
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    // Verificar se já está processando um pagamento
+    if (isProcessingPayment) {
+      console.log('Pagamento já está sendo processado, ignorando requisição duplicada');
+      return false;
+    }
+    
+    // Ativar flag para evitar processamentos duplicados
+    isProcessingPayment = true;
+    
+    try {
+      // Validar campos obrigatórios
+      const cardNumber = document.getElementById('cartao-numero').value?.replace(/\D/g, '');
+      const cardExpiry = document.getElementById('cartao-validade').value;
+      const cardCvv = document.getElementById('cartao-cvv').value?.replace(/\D/g, '');
+      const cardName = document.getElementById('cartao-nome').value;
+      
+      // Para validações mais precisas
+      const [month, year] = cardExpiry.split('/');
+      
+      // Validar campos
+      let isValid = true;
+      
+      if (!cardNumber || cardNumber.length < 13 || cardNumber.length > 19) {
+        showCardError('cartao-numero', true, 'Número de cartão inválido');
+        isValid = false;
+      }
+      
+      if (!cardExpiry || !month || !year || month < 1 || month > 12) {
+        showCardError('cartao-validade', true, 'Data de validade inválida');
+        isValid = false;
+      }
+      
+      if (!cardCvv || cardCvv.length < 3 || cardCvv.length > 4) {
+        showCardError('cartao-cvv', true, 'CVV inválido');
+        isValid = false;
+      }
+      
+      if (!cardName || cardName.trim().length < 3) {
+        showCardError('cartao-nome', true, 'Nome inválido');
+        isValid = false;
+      }
+      
+      if (!isValid) {
+        isProcessingPayment = false; // Resetar flag se validação falhar
+        return false;
+      }
+      
+      // Mostrar processamento e esconder formulário
+      const formElement = document.getElementById('pagamento-cartao-form');
+      const processingElement = document.getElementById('pagamento-processando');
+      const statusElement = document.getElementById('pagamento-status');
+      const progressBarElement = document.getElementById('pagamento-progresso');
+      const messageElement = document.getElementById('pagamento-mensagem');
+      
+      if (formElement) formElement.style.display = 'none';
+      if (processingElement) processingElement.style.display = 'block';
+      if (statusElement) statusElement.textContent = 'Processando pagamento com cartão...';
+      if (progressBarElement) {
+        progressBarElement.style.width = '50%';
+        progressBarElement.setAttribute('aria-valuenow', 50);
+      }
+      if (messageElement) {
+        messageElement.textContent = 'Por favor, aguarde enquanto processamos seu pagamento. Não feche esta janela.';
+      }
+      
+      // Preparar dados para envio
+      const cardData = {
+        card_number: cardNumber,
+        card_expiry_month: month,
+        card_expiry_year: year,
+        card_cvv: cardCvv,
+        card_holder: cardName,
+        payment_type: 'credit_card',
+        customer_name: document.getElementById('nome_completo')?.value || '',
+        customer_email: document.getElementById('email')?.value || '',
+        customer_cpf: document.getElementById('cpf')?.value?.replace(/\D/g, '') || '',
+        customer_phone: document.getElementById('telefone')?.value?.replace(/\D/g, '') || ''
+      };
+      
+      console.log('Dados do cartão preparados:', {
+        numberLength: cardData.card_number.length,
+        expiryMonth: cardData.card_expiry_month,
+        expiryYear: cardData.card_expiry_year,
+        cvvLength: cardData.card_cvv.length,
+        holderName: cardData.card_holder
+      });
+      
+      // Aguardar um momento para mostrar o progresso visualmente
+      setTimeout(() => {
+        if (statusElement) statusElement.textContent = 'Criptografando dados do cartão...';
+        if (progressBarElement) {
+          progressBarElement.style.width = '75%';
+          progressBarElement.setAttribute('aria-valuenow', 75);
+        }
+      }, 1000);
+      
+      // Verificar se a rota de pagamento existe
+      const rotaExiste = await verificarRotaPagamento();
+      if (!rotaExiste) {
+        showPaymentError('Erro de configuração do sistema', 'A rota de processamento de pagamento não está disponível.');
+        return false;
+      }
+      
+      // Tentar criptografar o cartão
+      try {
+        // Verificar se o sistema de criptografia está disponível
+        if (!window.pagBankEncryption) {
+          throw new Error('Sistema de pagamento não está inicializado');
+        }
+        
+        // Verificar se a função encrypt está disponível
+        if (typeof window.pagBankEncryption.encrypt !== 'function') {
+          throw new Error('Sistema de criptografia não está funcionando corretamente');
+        }
+        
+        // Dados para criptografar
+        const cardToEncrypt = {
+          number: cardData.card_number,
+          expMonth: cardData.card_expiry_month,
+          expYear: '20' + cardData.card_expiry_year, // Adicionar prefixo '20' ao ano
+          securityCode: cardData.card_cvv,
+          holder: cardData.card_holder
+        };
+        
+        console.log('Tentando criptografar cartão:', {
+          expMonth: cardToEncrypt.expMonth,
+          expYear: cardToEncrypt.expYear,
+          holderLength: cardToEncrypt.holder.length
+        });
+        
+        // Verificar se o SDK do PagBank está disponível
+        if (!window.PagSeguro || typeof window.PagSeguro.encryptCard !== 'function') {
+          console.error('SDK do PagBank não está disponível');
+          throw new Error('Serviço de criptografia indisponível');
+        }
+        
+        // Verificar se temos uma chave pública
+        if (!window.pagBankEncryption.publicKey && window.pagBankPublicKey) {
+          console.log('Usando chave pública global do PagBank');
+          window.pagBankEncryption.setPublicKey(window.pagBankPublicKey);
+        }
+        
+        // Se ainda não temos chave pública, tentar buscar
+        if (!window.pagBankEncryption.publicKey) {
+          console.log('Buscando chave pública do servidor...');
+          try {
+            const response = await fetch('/pagbank/public-key');
+            if (response.ok) {
+              const data = await response.json();
+              if (data.success && data.public_key) {
+                window.pagBankEncryption.setPublicKey(data.public_key);
+                console.log('Chave pública obtida com sucesso');
+              } else {
+                throw new Error('Chave pública não disponível na resposta');
+              }
+            } else {
+              throw new Error(`Erro ao buscar chave pública: ${response.status}`);
+            }
+          } catch (error) {
+            console.error('Erro ao buscar chave pública:', error);
+            throw new Error('Não foi possível obter a chave pública para criptografia');
+          }
+        }
+        
+        // Criptografar os dados do cartão
+        const encryptedCard = await window.pagBankEncryption.encrypt(cardToEncrypt);
+        if (!encryptedCard) {
+          throw new Error('Falha ao criptografar os dados do cartão');
+        }
+        
+        console.log('Cartão criptografado com sucesso, enviando dados para processamento');
+        
+        // Preparar dados para enviar ao backend com o cartão criptografado
+        const paymentData = {
+          payment_type: 'credit_card',
+          encrypted_card: encryptedCard,
+          card_holder: cardData.card_holder,
+          customer_name: cardData.customer_name,
+          customer_email: cardData.customer_email,
+          customer_cpf: cardData.customer_cpf,
+          customer_phone: cardData.customer_phone
+        };
+        
+        // Adicionar o ID do cupom se estiver disponível
+        const couponIdField = document.getElementById('coupon_id_aplicado');
+        if (couponIdField && couponIdField.value) {
+          paymentData.coupon_id = couponIdField.value;
+        }
+        
+        // Atualizar status
+        if (statusElement) statusElement.textContent = 'Enviando dados para processamento...';
+        
+        // Enviar dados para o backend
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        
+        const response = await fetch('/processar-pagamento-cartao', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrfToken,
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            _token: csrfToken,
+            pagamento: paymentData
+          })
+        });
+        
+        // Processar resposta
+        if (response.ok) {
+          const result = await response.json();
+          console.log('Resposta do servidor:', result);
+          
+          // Finalizar barra de progresso
+          if (progressBarElement) {
+            progressBarElement.style.width = '100%';
+            progressBarElement.setAttribute('aria-valuenow', 100);
+          }
+          
+          if (result.success && (result.status === 'PAID' || result.status === 'APPROVED' || result.status === 'AUTHORIZED')) {
+            console.log('Pagamento processado com sucesso:', result);
+            
+            // Atualizar interface para sucesso
+            if (formElement) formElement.style.display = 'none';
+            if (processingElement) processingElement.style.display = 'none';
+            
+            const successElement = document.getElementById('pagamento-sucesso');
+            if (successElement) successElement.style.display = 'block';
+            
+            // Atualizar status do pagamento
+            window.pagamentoRealizado = true;
+            window.currentOrderId = result.order_id;
+            
+            // Atualizar botões
+            const btnCartao = document.getElementById('btn-pagar-cartao');
+            if (btnCartao) {
+              btnCartao.classList.remove('btn-primary');
+              btnCartao.classList.add('btn-outline-success');
+              btnCartao.disabled = true;
+              btnCartao.innerHTML = '<i class="fas fa-check me-2"></i>Pago com Cartão';
+            }
+            
+            const btnPix = document.getElementById('btn-pagar-pix');
+            if (btnPix) {
+              btnPix.disabled = true;
+            }
+            
+            // Atualizar botões e layout após pagamento
+            if (typeof atualizarBotoesAposPagemento === 'function') {
+              atualizarBotoesAposPagemento('cartao');
+            }
+            
+            // Fechar modal após 3 segundos
+            setTimeout(() => {
+              const modal = document.getElementById('pagamentoModal');
+              if (modal && window.bootstrap && bootstrap.Modal) {
+                const bsModal = bootstrap.Modal.getInstance(modal);
+                if (bsModal) {
+                  bsModal.hide();
+                }
+              }
+            }, 3000);
+          } else {
+            // Pagamento não aprovado
+            showPaymentError(
+              result.message || 'Pagamento não aprovado',
+              'Verifique os dados do cartão e tente novamente.'
+            );
+          }
+        } else {
+          // Erro na resposta do servidor
+          let errorMessage = 'Falha ao processar o pagamento';
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorMessage;
+          } catch (error) {
+            console.error('Erro ao parsear resposta de erro:', error);
+          }
+          
+          showPaymentError(errorMessage, 'Verifique os dados do cartão e tente novamente.');
+        }
+      } catch (error) {
+        console.error('Erro durante o processamento do cartão:', error);
+        showPaymentError(error.message || 'Falha ao processar o pagamento', 'Verifique os dados e tente novamente.');
+      }
+    } finally {
+      // Sempre resetar a flag ao final do processo, independente do resultado
+      setTimeout(() => {
+        isProcessingPayment = false;
+      }, 3000);
+    }
+    
+    return false;
+  });
+}
+
+/**
+ * Verificar se a rota de pagamento existe
+ * @returns {Promise<boolean>} True se a rota existe
+ */
+async function verificarRotaPagamento() {
+  try {
+    const response = await fetch('/processar-pagamento-cartao', {
+      method: 'OPTIONS',
+      headers: {
+        'Accept': 'application/json'
+      }
+    });
+    
+    return response.status !== 404;
+  } catch (error) {
+    console.error('Erro ao verificar rota de pagamento:', error);
+    return false;
+  }
+}
+
+/**
+ * Exibir erro no campo do formulário
+ * @param {string} fieldId ID do campo com erro
+ * @param {boolean} show Exibir ou ocultar erro
+ * @param {string|null} message Mensagem de erro (opcional)
+ */
+function showCardError(fieldId, show, message = null) {
+  const field = document.getElementById(fieldId);
+  if (!field) return;
+  
+  const feedbackElement = field.nextElementSibling;
+  const hasFeedback = feedbackElement && feedbackElement.classList.contains('invalid-feedback');
+  
+  if (show) {
+    field.classList.add('is-invalid');
+    if (message && hasFeedback) {
+      feedbackElement.textContent = message;
+    }
+    if (hasFeedback) {
+      feedbackElement.style.display = 'block';
+    }
+  } else {
+    field.classList.remove('is-invalid');
+    if (hasFeedback) {
+      feedbackElement.style.display = 'none';
+    }
+  }
+}
+
+/**
+ * Exibir erro de pagamento
+ * @param {string} message Mensagem principal
+ * @param {string} detail Detalhes adicionais
+ */
+function showPaymentError(message, detail) {
+  const processingElement = document.getElementById('pagamento-processando');
+  const errorElement = document.getElementById('pagamento-erro');
+  const errorMessageElement = document.getElementById('pagamento-erro-mensagem');
+  const errorDetailElement = document.getElementById('erro-detalhe');
+  
+  if (processingElement) processingElement.style.display = 'none';
+  if (errorElement) errorElement.style.display = 'block';
+  if (errorMessageElement) errorMessageElement.textContent = message;
+  if (errorDetailElement) errorDetailElement.textContent = detail;
+  
+  // Reativar botões
+  const valorFormatado = (window.valorFinalComDesconto || window.valorOriginalTaxa || 15).toFixed(2).replace('.', ',');
+  
+  const btnCartao = document.getElementById('btn-pagar-cartao');
+  if (btnCartao) {
+    btnCartao.disabled = false;
+    // btnCartao.innerHTML = `<i class="fas fa-credit-card me-2"></i>Pagar com Cartão - R$ ${valorFormatado}`;
+    btnCartao.innerHTML = `<i class="fas fa-credit-card me-2"></i>Pagar com Cartão`;
+  }
+  
+  const btnPix = document.getElementById('btn-pagar-pix');
+  if (btnPix) {
+    btnPix.disabled = false;
+  }
+}
+
+// Exportar funções para uso global
+window.paymentHandler = {
+  setupCardFormHandler,
+  showCardError,
+  showPaymentError,
+  verificarRotaPagamento
+}; 

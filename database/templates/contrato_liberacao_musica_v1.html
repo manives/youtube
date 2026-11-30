@@ -1,0 +1,170 @@
+<div class="legal-contract-container" style="font-family: 'Helvetica', 'Arial', sans-serif; line-height: 1.6; color: #1a1a1a; max-width: 800px; margin: 0 auto; padding: 40px; background: #fff;">
+    <h1 style="text-align: center; font-size: 22px; font-weight: 900; text-transform: uppercase; margin-bottom: 40px; letter-spacing: -0.5px;">
+        INSTRUMENTO DE AUTORIZAÇÃO PARA INCLUSÃO EM FONOGRAMA DE OBRA LÍTERO-MUSICAL
+    </h1>
+
+    <!-- CEDENTE -->
+    <section style="margin-bottom: 30px;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 12px; padding-bottom: 4px;">
+            IDENTIFICAÇÃO DO CEDENTE (COMPOSITOR):
+        </h3>
+        <p style="font-size: 14px; text-align: justify;">
+            <strong>{{cedente_nome}}</strong>, [[if cedente_artistico]]pseudônimo artístico <strong>{{cedente_artistico}}</strong>,[[endif]] brasileiro(a), 
+            CPF nº <strong>{{cedente_cpf}}</strong>, 
+            [[if cedente_data_nascimento]]nascido(a) em <strong>{{cedente_data_nascimento}}</strong>,[[endif]] 
+            residente e domiciliado(a) em <strong>{{cedente_endereco}}</strong>, 
+            CEP: <strong>{{cedente_cep}}</strong>, 
+            e-mail: <strong>{{cedente_email}}</strong>, 
+            telefone(whatsapp): <strong>{{cedente_whatsapp}}</strong>[[if cedente_redes_sociais]], redes sociais: <strong>{{cedente_redes_sociais}}</strong>[[endif]].
+        </p>
+    </section>
+
+    <!-- ARTISTA -->
+    <section style="margin-bottom: 30px;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 12px; padding-bottom: 4px;">
+            ARTISTA QUE IRÁ GRAVAR A OBRA:
+        </h3>
+        <p style="font-size: 14px; text-align: justify;">
+            <strong>{{artista_nome}}</strong>, [[if artista_artistico]]pseudônimo artístico <strong>{{artista_artistico}}</strong>,[[endif]] brasileiro(a), 
+            inscrito(a) no CPF nº <strong>{{artista_cpf}}</strong>, 
+            [[if artista_data_nascimento]]nascido(a) em <strong>{{artista_data_nascimento}}</strong>,[[endif]] 
+            residente e domiciliado(a) na <strong>{{artista_endereco}}</strong>, 
+            CEP: <strong>{{artista_cep}}</strong>, 
+            e-mail: <strong>{{artista_email}}</strong>, 
+            telefone: <strong>{{artista_telefone}}</strong>, 
+            doravante designado <strong>RESPONSÁVEL</strong>.
+        </p>
+    </section>
+
+    [[if responsavel_nome]]
+    [[if responsavel_nome != artista_nome]]
+    <!-- RESPONSÁVEL -->
+    <section style="margin-bottom: 30px;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 12px; padding-bottom: 4px;">
+            RESPONSÁVEL PELO LICENCIAMENTO DA OBRA:
+        </h3>
+        <p style="font-size: 14px; text-align: justify;">
+            [[if is_responsavel_cnpj]]
+            <strong>{{responsavel_nome}}</strong>, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº <strong>{{responsavel_cpf}}</strong>, com sede na <strong>{{responsavel_endereco}}</strong>, CEP: <strong>{{responsavel_cep}}</strong>, e-mail: <strong>{{responsavel_email}}</strong>, telefone: <strong>{{responsavel_telefone}}</strong>, doravante designado <strong>RESPONSÁVEL</strong>.
+            [[else]]
+            <strong>{{responsavel_nome}}</strong>, brasileiro(a), inscrito(a) no CPF nº <strong>{{responsavel_cpf}}</strong>, [[if responsavel_data_nascimento]]nascido(a) em <strong>{{responsavel_data_nascimento}}</strong>,[[endif]] residente e domiciliado(a) na <strong>{{responsavel_endereco}}</strong>, CEP: <strong>{{responsavel_cep}}</strong>, e-mail: <strong>{{responsavel_email}}</strong>, telefone: <strong>{{responsavel_telefone}}</strong>, doravante designado <strong>RESPONSÁVEL</strong>.
+            [[endif]]
+        </p>
+    </section>
+    [[endif]]
+    [[endif]]
+
+    <!-- TEXTO DE AUTORIZAÇÃO -->
+    <section style="margin-bottom: 30px; font-size: 14px; text-align: justify;">
+        <p>
+            Fica autorizado a, <strong>{{artista_nome}}</strong>, fazer a gravação da obra musical <strong>{{obra_titulo}}</strong>, 
+            <strong>Liberação {{obra_tipo_liberacao}}</strong>, para a exploração comercial fonográfica no Brasil e/ou exterior. 
+            A presente autorização refere-se a <strong>{{obra_percentual}}%</strong> do(s) direito(s) do cedente <strong>{{cedente_artistico}}</strong>, nos termos que segue:
+        </p>
+    </section>
+
+    <!-- OBRA MUSICAL -->
+    <section style="margin-bottom: 30px;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 12px;">OBRA MUSICAL AUTORIZADA:</h3>
+        <p style="font-size: 14px; margin: 4px 0;"><strong>Título:</strong> {{obra_titulo}}</p>
+        <p style="font-size: 14px; margin: 4px 0;"><strong>Compositores:</strong> {{obra_compositores_lista}}</p>
+        <p style="font-size: 14px; margin: 15px 0; text-align: justify;">
+            Esta autorização refere-se à gravação, reprodução, publicação, transmissão / emissão / retransmissão e exploração ao público e estará sujeita ao cumprimento das condições descritas neste documento.
+        </p>
+    </section>
+
+    <!-- CLÁUSULAS -->
+    <section style="margin-bottom: 30px;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 15px;">CLÁUSULAS E CONDIÇÕES:</h3>
+        
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>1.</strong> Obriga-se o <strong>RESPONSÁVEL</strong> a respeitar os <strong>direitos morais</strong> do(s) <strong>COMPOSITOR(es)</strong>, especialmente o de paternidade, mencionando nas capas de CDs e/ou DVDs e descrições do material distribuído na internet com o pseudônimo artístico tal como indicado acima, sem abreviações. Caso a divulgação seja feita pelas <strong>redes sociais</strong>, deve mencionar o perfil do(s) <strong>COMPOSITOR(es)</strong>, como previsto na legislação de direitos autorais. Caso a divulgação seja feita em programas de <strong>TV</strong>, deve zelar para que o(s) <strong>COMPOSITOR(es)</strong> sejam(m) mencionado(s) nos créditos.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>2.</strong> Esta autorização é <strong>restrita</strong> a obra musical acima mencionada. <strong>Novas gravações necessitam de novas autorizações</strong>, mesmo que a obra esteja dentro do prazo de exclusividade de uso, na hipótese de autorização. No caso de reprodução pelo responsável ou acordo comercial para reprodução do fonograma para comercialização, trará impressa a seguinte condição de venda: "Reservado todos os direitos do produtor e autores. Proibida a reprodução, locação, empréstimo, execução pública, radiodifusão deste exemplar", ou ressalva equivalente.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>3.</strong> Os contatos informados pelo <strong>RESPONSÁVEL</strong> são de extrema importância para que o(s) <strong>COMPOSITOR(es)</strong> solicite(m) os ajustes acima para correção, caso verificados.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>4.</strong> É <strong>vedado</strong> ao <strong>PRODUTOR MUSICAL/ARRANJADOR</strong> efetuar alterações no título, na letra ou na melodia sem <strong>consentimento prévio</strong> do(s) <strong>COMPOSITOR(es)</strong>.
+            <div style="margin-left: 20px; margin-top: 5px;">
+                <strong>a.</strong> Alterações efetuadas por PRODUTOR MUSICAL/ARRANJADOR, mesmo que autorizadas, não resultarão em inclusão destes como compositores ou versionistas na obra musical.
+            </div>
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>5.</strong> Na hipótese de contestação por parte de terceiros quanto a autoria desta(s) música(s), o <strong>RESPONSÁVEL</strong> será comunicado de imediato pelo(s) COMPOSITOR(es), eximindo o <strong>RESPONSÁVEL/ARTISTA</strong> de qualquer responsabilidade moral e/ou patrimonial.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>6.</strong> O(s) <strong>COMPOSITOR(es)</strong> assegura(m) que não há autorização com exclusividade de uso vigente para outro artista, que impossibilite a emissão desta autorização; caso haja solicitação de liberação para outro artista o(s) COMPOSITOR(es) se compromete(m) a notificá-los previamente, assegurando nesse período sua exclusividade.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>7.</strong> A autorização perderá validade automaticamente e sem necessidade de notificação ou aviso, numa das seguintes hipóteses: se nela introduzirem o PRODUTOR MUSICAL/ARRANJADOR/ARTISTA/RESPONSÁVEL, unilateralmente, qualquer acréscimos, supressões ou alterações não consentidas, por escrito, pelo(s) COMPOSITOR(es); se o <strong>ARTISTA/RESPONSÁVEL</strong>, sem prévia anuência expressa do(s) COMPOSITOR(es), permitir(em) a utilização da obra musical para fim distinto do qual foi especificamente autorizado.
+        </div>
+
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>8.</strong> A Caducidade da presente autorização, nos termos do item anterior, terá efeito imediato e sujeitará o <strong>RESPONSÁVEL</strong> e o <strong>ARTISTA</strong>, e todos demais envolvidos, às sanções civis e penais pelos seus atos posteriores.
+        </div>
+
+        [[if is_liberacao_simples]]
+        <div style="font-size: 14px; text-align: justify; margin-bottom: 12px;">
+            <strong>9.</strong> Se a liberação for simples o <strong>RESPONSÁVEL/ARTISTA</strong> compromete-se a cantar o refrão da música, acompanhada de instrumento ou a capela e compartilhar no Instagram citando os nomes artísticos dos compositores e marcando os perfis dos mesmos em mensagem de agradecimento. O não cumprimento desta cláusula poderá resultar na cessação sumária dos direitos concedidos nessa liberação se assim os compositores desejarem.
+        </div>
+        [[endif]]
+    </section>
+
+    <!-- INFORMAÇÕES GERAIS -->
+    <section style="margin-bottom: 40px; page-break-inside: avoid;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 15px;">INFORMAÇÕES GERAIS DO PRODUTO:</h3>
+        <div style="font-size: 14px; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+            <div style="padding: 10px 20px; border-bottom: 1px solid #f5f5f5;"><strong>1. Obra Musical Denominada:</strong> {{obra_titulo}}</div>
+            <div style="padding: 10px 20px; border-bottom: 1px solid #f5f5f5;"><strong>2. Formato de Disponibilidade:</strong> {{obra_formato_disponibilidade}}</div>
+            <div style="padding: 10px 20px; border-bottom: 1px solid #f5f5f5;"><strong>3. Período de Gravação:</strong> {{obra_periodo_gravacao}}</div>
+            <div style="padding: 10px 20px; border-bottom: 1px solid #f5f5f5;"><strong>4. Tipo de Liberação:</strong> {{obra_tipo_liberacao}}</div>
+            <div style="padding: 10px 20px;"><strong>5. Vigência da liberação:</strong> {{obra_vigencia}}</div>
+        </div>
+    </section>
+
+    <!-- LETRA -->
+    <section style="margin-bottom: 50px; page-break-inside: avoid;">
+        <h3 style="font-size: 16px; font-weight: 900; text-transform: uppercase; margin-bottom: 15px;">LETRA DA OBRA</h3>
+        <p style="font-size: 14px; margin-bottom: 20px;"><strong>Título: {{obra_titulo}}</strong></p>
+        <div style="font-size: 15px; line-height: 1.8; white-space: pre-line; color: #333; font-style: italic;">
+            {{obra_letra}}
+        </div>
+    </section>
+
+    <!-- DATA E ASSINATURA -->
+    <section style="margin-top: 60px; text-align: center; page-break-inside: avoid;">
+        <p style="font-size: 14px; margin-bottom: 40px;">{{cidade_data_extenso}}</p>
+        
+        <!-- Bloco de Assinatura Digital Estilizado -->
+        <div style="display: inline-block; text-align: left; background: #f8faff; border: 1px dashed #d1d9e6; border-radius: 16px; padding: 20px; margin-bottom: 30px; min-width: 350px;">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                <div style="color: #2563eb; font-weight: 900; font-size: 16px;">compositor<span style="color: #10b981;">.top</span></div>
+                <div style="font-size: 14px; font-weight: 700; color: #1e293b;">{{cedente_nome}}</div>
+            </div>
+            <div style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Documento assinado digitalmente &bull; DATA: {{data_assinatura_formatada}}</div>
+            <div style="margin-top: 15px; display: flex; align-items: center; gap: 6px;">
+                <div style="width: 14px; h: 14px; background: #10b981; border-radius: 4px; display: flex; items-center; justify-content: center;">
+                    <span style="color: white; font-size: 8px;">✓</span>
+                </div>
+                <div style="font-size: 11px; color: #10b981; font-weight: 700;">Validador: <span style="text-decoration: underline;">https://validar.compositor.top/assinatura</span></div>
+            </div>
+        </div>
+
+        <div style="margin-top: 30px;">
+            <div style="font-size: 16px; font-weight: 900; color: #000; margin-bottom: 5px;">{{cedente_nome}}</div>
+            <div style="font-size: 12px; color: #64748b; max-width: 500px; margin: 0 auto; line-height: 1.4;">
+                {{cedente_endereco}}<br>
+                Telefone: {{cedente_whatsapp}} - E-mail: {{cedente_email}}
+            </div>
+        </div>
+    </section>
+</div>

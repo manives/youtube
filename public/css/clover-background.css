@@ -1,0 +1,64 @@
+/* Trevo de Quatro Folhas - CSS Puro */
+.clover-background {
+    position: relative;
+    background: linear-gradient(135deg, #2d5016 0%, #4a7c59 50%, #2d5016 100%);
+    overflow: hidden;
+}
+
+.clover-background::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle at 30% 30%, #1a3d0a 0%, #2d5016 30%, #4a7c59 60%, #2d5016 100%);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    opacity: 0.8;
+}
+
+.clover-background::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 180px;
+    height: 180px;
+    background: 
+        radial-gradient(ellipse 80px 60px at 20% 20%, #1a3d0a 0%, transparent 70%),
+        radial-gradient(ellipse 80px 60px at 80% 20%, #1a3d0a 0%, transparent 70%),
+        radial-gradient(ellipse 80px 60px at 20% 80%, #1a3d0a 0%, transparent 70%),
+        radial-gradient(ellipse 80px 60px at 80% 80%, #1a3d0a 0%, transparent 70%),
+        radial-gradient(circle 40px at 50% 50%, #1a3d0a 0%, #2d5016 100%);
+    border-radius: 50%;
+    opacity: 0.9;
+}
+
+/* Versão alternativa mais simples */
+.clover-simple {
+    background: 
+        radial-gradient(circle at 25% 25%, #1a3d0a 0%, transparent 50%),
+        radial-gradient(circle at 75% 25%, #1a3d0a 0%, transparent 50%),
+        radial-gradient(circle at 25% 75%, #1a3d0a 0%, transparent 50%),
+        radial-gradient(circle at 75% 75%, #1a3d0a 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, #2d5016 0%, #4a7c59 100%);
+    background-size: 100px 100px, 100px 100px, 100px 100px, 100px 100px, 200px 200px;
+    background-position: 0 0, 100px 0, 0 100px, 100px 100px, 0 0;
+    background-repeat: no-repeat;
+}
+
+/* Versão com padrão de trevos repetidos */
+.clover-pattern {
+    background: 
+        radial-gradient(circle at 20% 20%, #1a3d0a 0%, transparent 40%),
+        radial-gradient(circle at 80% 20%, #1a3d0a 0%, transparent 40%),
+        radial-gradient(circle at 20% 80%, #1a3d0a 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, #1a3d0a 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, #2d5016 0%, transparent 30%),
+        linear-gradient(135deg, #2d5016 0%, #4a7c59 100%);
+    background-size: 60px 60px, 60px 60px, 60px 60px, 60px 60px, 120px 120px, 100% 100%;
+    background-position: 0 0, 60px 0, 0 60px, 60px 60px, 0 0, 0 0;
+    background-repeat: repeat;
+}

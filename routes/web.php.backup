@@ -1,0 +1,720 @@
+
+<?php
+
+use App\Http\Controllers\PagBankController;
+use App\Http\Controllers\ContratoController;
+use App\Http\Controllers\PagamentoController;
+use App\Http\Controllers\PagBankKeyController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\TwilioController;
+use App\Http\Controllers\LiberacaoController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\File;
+use Illuminate\Http\Request;
+use App\Http\Controllers\AuthPhoneController;
+use App\Http\Controllers\ProjectController;
+
+Route::get('/', function () {
+    return view('home', [
+        'paymentConfig' => [
+            'pix_enabled' => config('payment.pix_enabled'),
+            'card_enabled' => config('payment.card_enabled'),
+            'free_enabled' => config('payment.free_enabled'),
+            'auto_select_single' => config('payment.auto_select_single'),
+        ]
+    ]);
+});
+
+Route::get('/criar-contrato', [LiberacaoController::class, 'criarContrato'])->name('liberacao.criar-contrato');
+
+Route::get('/politica-privacidade', function () {
+    return view('politica-privacidade');
+});
+
+Route::get('/termos-uso', function () {
+    return view('termos-uso');
+});
+
+// Rotas para o PagBank
+Route::post('/pagbank/process', [PagBankController::class, 'process'])->name('pagbank.process');
+Route::post('/pagbank/webhook', [PagBankController::class, 'webhook'])->name('pagbank.webhook');
+Route::get('/pagbank/status', [PagBankController::class, 'checkStatus'])->name('pagbank.status');
+Route::post('/processar-pagamento-cartao', [PagBankController::class, 'processarCartao'])->name('pagbank.cartao');
+Route::post('/processar-pagamento-pix', [PagBankController::class, 'processarPix'])->name('pagbank.pix');
+
+// Rotas para gerenciamento de chaves do PagBank
+Route::middleware(['web'])->group(function () {
+    Route::get('/pagbank/public-key', [PagBankController::class, 'getPublicKey']);
+    Route::post('/pagbank/public-key/refresh', [PagBankController::class, 'refreshPublicKey'])->withoutMiddleware(['csrf']);
+    Route::get('/pagbank/payment-config', [PagBankController::class, 'getPaymentConfig']);
+});
+
+// Rotas para geração de contratos
+Route::post('/gerar-contrato-demo', [ContratoController::class, 'gerarContratoDemo'])->name('contrato.gerar.demo');
+Route::post('/gerar-contrato-completo', [ContratoController::class, 'gerarContratoCompleto'])->name('contrato.gerar.completo');
+Route::post('/contrato-download', [\App\Http\Controllers\ContratoDownloadController::class, 'download'])->name('contrato.download');
+Route::get('/verificar-pagamento/{orderId}', [PagamentoController::class, 'verificarStatus'])->name('pagamento.verificar');
+
+// Nova rota para visualizar contratos PDF
+Route::get('/contrato-view/{filename}', function ($filename) {
+    $path = storage_path('app/public/contratos/' . $filename);
+
+    if (!file_exists($path)) {
+        abort(404, 'O arquivo do contrato não foi encontrado.');
+    }
+
+    // Limpar qualquer output buffer
+    if (ob_get_level()) {
+        ob_clean();
+    }
+
+    return response()->file($path, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'inline; filename="' . basename($filename) . '"',
+    ]);
+})->where('filename', '.*')->name('contrato.view');
+
+// Rota para validar cupom
+Route::post('/validar-cupom', [PagBankController::class, 'validarCupom'])->name('cupom.validar');
+
+// Rota para liberar reserva de cupom
+Route::post('/liberar-reserva-cupom', [PagBankController::class, 'liberarReservaCupom'])->name('cupom.liberar-reserva');
+
+// Rota alternativa para webhook do PagBank (com zero middlewares para garantir que seja acessível)
+Route::post('/webhook/pagbank', [PagBankController::class, 'webhook'])
+    ->name('webhook.pagbank')
+    ->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+
+// Rota para processar pagamento grátis
+Route::post('/payment/process/free', [PaymentController::class, 'processFree'])->name('payment.process.free');
+
+// Rota de teste para simular compensação PIX específico (apenas em ambiente de desenvolvimento)
+Route::get('/dev/simular-pagamento-pix/{order_id}', function($order_id) {
+    // Verificar se está em ambiente de desenvolvimento
+    if (!app()->environment('local', 'development')) {
+        abort(404);
+    }
+
+    try {
+        // Buscar pagamento
+        $pagamento = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$pagamento) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pagamento não encontrado'
+            ], 404);
+        }
+
+        // Atualizar status do pagamento
+        $pagamento->update([
+            'status' => 'PAID',
+            'paid_at' => now()
+        ]);
+
+        // Registrar log
+        \Illuminate\Support\Facades\Log::info('Pagamento PIX simulado', [
+            'order_id' => $order_id,
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pagamento PIX simulado com sucesso',
+            'data' => [
+                'order_id' => $order_id,
+                'status' => 'PAID',
+                'paid_at' => $pagamento->paid_at
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Illuminate\Support\Facades\Log::error('Erro ao simular pagamento PIX', [
+            'order_id' => $order_id,
+            'erro' => $e->getMessage()
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Erro ao simular pagamento PIX: ' . $e->getMessage()
+        ], 500);
+    }
+})->middleware('web')->name('dev.simular.pix');
+
+// Rota de teste para simular compensação do último PIX pendente (funciona em todos os ambientes para testes)
+Route::get('/dev/simular-ultimo-pix', function() {
+    // Permitir em todos os ambientes para testes (remover restrição de ambiente)
+    // if (!app()->environment('local', 'development')) {
+    //     abort(404);
+    // }
+
+    try {
+        // Debug: Verificar todos os pagamentos PIX
+        $todosPagamentosPix = \App\Models\Payment::where('payment_type', 'pix')->get();
+        $pagamentosPendentes = \App\Models\Payment::where('payment_type', 'pix')
+            ->whereNotIn('status', ['PAID', 'COMPLETED'])
+            ->get();
+
+        \Illuminate\Support\Facades\Log::info('Debug simular-ultimo-pix:', [
+            'total_pagamentos_pix' => $todosPagamentosPix->count(),
+            'pagamentos_pendentes' => $pagamentosPendentes->count(),
+            'status_disponiveis' => $todosPagamentosPix->pluck('status')->unique()->toArray(),
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        // Buscar o último pagamento PIX pendente
+        $pagamento = \App\Models\Payment::where('payment_type', 'pix')
+            ->whereNotIn('status', ['PAID', 'COMPLETED'])
+            ->latest()
+            ->first();
+
+        if (!$pagamento) {
+            // Se não há pagamentos pendentes, criar um de teste
+            $pagamentoTeste = \App\Models\Payment::create([
+                'order_id' => 'TEST_' . time(),
+                'payment_type' => 'pix',
+                'status' => 'PENDING',
+                'amount' => 10.00, // R$ 10,00
+                'customer_name' => 'Usuário Teste',
+                'customer_email' => 'teste@exemplo.com',
+                'customer_cpf' => '123.456.789-00',
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
+
+            \Illuminate\Support\Facades\Log::info('Pagamento de teste criado:', [
+                'order_id' => $pagamentoTeste->order_id,
+                'status' => $pagamentoTeste->status
+            ]);
+
+            $pagamento = $pagamentoTeste;
+        }
+
+        // Atualizar status do pagamento
+        $pagamento->update([
+            'status' => 'PAID',
+            'paid_at' => now()
+        ]);
+
+        // Registrar log
+        \Illuminate\Support\Facades\Log::info('Último pagamento PIX simulado', [
+            'order_id' => $pagamento->order_id,
+            'status_anterior' => $pagamento->getOriginal('status'),
+            'status_novo' => $pagamento->status,
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Último pagamento PIX simulado com sucesso',
+            'data' => [
+                'order_id' => $pagamento->order_id,
+                'status' => $pagamento->status,
+                'paid_at' => $pagamento->paid_at,
+                'debug_info' => [
+                    'total_pagamentos_pix' => $todosPagamentosPix->count(),
+                    'pagamentos_pendentes_antes' => $pagamentosPendentes->count(),
+                    'pagamento_processado' => $pagamento->order_id,
+                    'ambiente' => app()->environment()
+                ]
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        \Illuminate\Support\Facades\Log::error('Erro ao simular último pagamento PIX', [
+            'erro' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+            'ambiente' => app()->environment(),
+            'ip' => request()->ip()
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Erro ao simular pagamento PIX: ' . $e->getMessage(),
+            'debug' => [
+                'ambiente' => app()->environment(),
+                'erro_completo' => $e->getMessage(),
+                'linha' => $e->getLine(),
+                'arquivo' => $e->getFile()
+            ]
+        ], 500);
+    }
+})->middleware('web')->name('dev.simular.ultimo.pix');
+
+// Rotas para página de sucesso do pagamento
+Route::get('/liberacao/sucesso', function (Request $request) {
+    // Verificar se tem order_id
+    if (!$request->has('order_id')) {
+        return redirect('/criar-contrato');
+    }
+    return view('liberacao.sucesso');
+})->name('liberacao.sucesso');
+
+// Rota para gerar contrato após pagamento
+Route::get('/liberacao/gerar-contrato', [ContratoController::class, 'gerarContratoAposPagamento'])
+    ->name('liberacao.gerar-contrato');
+
+// Rota para novo contrato
+Route::get('/liberacao/nova', function () {
+    return redirect('/criar-contrato');
+})->name('liberacao.nova');
+
+// Rota para verificar o código de validação da assinatura
+Route::post('/pagamentos/verificar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])->name('pagamentos.verificarCodigo');
+
+// Rota para validar código de assinatura digital (novo fluxo)
+Route::post('/assinatura/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])->name('assinatura.validar-codigo');
+
+// Rota para servir o novo arquivo JSON de cidades
+Route::get('/database/backup/cidades.json', function () {
+    $filePath = database_path('backup/cidades.json');
+
+    if (!File::exists($filePath)) {
+        abort(404, 'Arquivo de cidades não encontrado');
+    }
+
+    return response()->file($filePath, [
+        'Content-Type' => 'application/json',
+        'Cache-Control' => 'public, max-age=86400', // Cache por 24 horas
+    ]);
+})->name('cidades.novo.json');
+
+// Rotas de teste para cupons (apenas em ambiente de desenvolvimento)
+if (app()->environment('local')) {
+    Route::post('/teste/cupons/aplicar', function (\Illuminate\Http\Request $request) {
+        try {
+            $codigoCupom = $request->input('codigo_cupom');
+            $usuarioId = $request->input('usuario_id', 'user_' . time());
+
+            // Simular delay para tornar o teste mais realista
+            usleep(rand(100000, 500000));
+
+            $cupom = \App\Models\Coupon::where('codigo', $codigoCupom)->first();
+
+            if (!$cupom) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cupom não encontrado',
+                    'usuario_id' => $usuarioId
+                ]);
+            }
+
+            if (!$cupom->estaValido()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cupom inválido ou já está sendo usado',
+                    'usuario_id' => $usuarioId
+                ]);
+            }
+
+            // Criar pagamento fictício
+            $payment = \App\Models\Payment::create([
+                'reference_id' => "TESTE_HTTP_{$usuarioId}_" . time(),
+                'customer_name' => "Usuário HTTP {$usuarioId}",
+                'customer_email' => "teste{$usuarioId}@example.com",
+                'customer_cpf' => '12345678901',
+                'amount' => 15.00,
+                'payment_type' => 'test',
+                'status' => 'WAITING'
+            ]);
+
+            // Tentar reservar o cupom
+            $cupom->reservar($payment->id, 30);
+
+            // Simular processamento
+            sleep(1);
+
+            // Confirmar uso
+            $cupom->confirmarUso();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cupom aplicado com sucesso!',
+                'usuario_id' => $usuarioId,
+                'payment_id' => $payment->id,
+                'desconto' => $cupom->percentual_desconto > 0 ? $cupom->percentual_desconto . '%' : 'R$ ' . $cupom->valor_desconto
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'usuario_id' => $usuarioId ?? 'desconhecido'
+            ]);
+        }
+    })->name('teste.cupons.aplicar');
+
+    Route::get('/teste/cupons/status/{codigo}', function ($codigo) {
+        $cupom = \App\Models\Coupon::where('codigo', $codigo)->first();
+
+        if (!$cupom) {
+            return response()->json(['error' => 'Cupom não encontrado'], 404);
+        }
+
+        return response()->json([
+            'codigo' => $cupom->codigo,
+            'ativo' => $cupom->ativo,
+            'utilizado_em' => $cupom->utilizado_em ? $cupom->utilizado_em->format('Y-m-d H:i:s') : null,
+            'reservado_ate' => $cupom->reservado_ate ? $cupom->reservado_ate->format('Y-m-d H:i:s') : null,
+            'payment_id' => $cupom->payment_id,
+            'desconto' => $cupom->percentual_desconto > 0 ? $cupom->percentual_desconto . '%' : 'R$ ' . $cupom->valor_desconto,
+            'valido' => $cupom->estaValido()
+        ]);
+    })->name('teste.cupons.status');
+}
+
+// ✅ ROTAS ESPECÍFICAS PARA O SUBDOMÍNIO DE VALIDAÇÃO
+// Essas rotas são executadas quando o subdomínio for 'validar'
+Route::domain('validar.compositor.top')->group(function () {
+
+    // Página inicial do subdomínio de validação
+    Route::get('/', function () {
+        return view('validacao.home');
+    })->name('validacao.home');
+
+    // ✅ NOVA ROTA: Página de validação da assinatura digital
+    Route::get('/assinatura', function () {
+        return view('validacao.upload-documento');
+    })->name('validacao.assinatura.home');
+
+    // ✅ NOVA ROTA: Página de sucesso da validação
+    Route::get('/assinatura/sucesso', function () {
+        return view('validacao.sucesso-validacao');
+    })->name('validacao.assinatura.sucesso');
+
+    // ✅ NOVA ROTA: Página de validação com order_id para assinatura
+    Route::get('/assinatura/{order_id}', function ($order_id) {
+        // Verificar se o pagamento existe
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return view('validacao.erro', [
+                'erro' => 'Código de pedido não encontrado.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se tem assinatura digital
+        if ($payment->value_signature <= 0) {
+            return view('validacao.erro', [
+                'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se já foi validado
+        if ($payment->signature_validated_at) {
+            return view('validacao.ja_validado', [
+                'payment' => $payment,
+                'validado_em' => $payment->signature_validated_at
+            ]);
+        }
+
+        return view('validacao.validar', [
+            'payment' => $payment
+        ]);
+    })->name('validacao.assinatura.validar');
+
+    // Página de validação com order_id (rota antiga mantida para compatibilidade)
+    Route::get('/validar/{order_id}', function ($order_id) {
+        // Verificar se o pagamento existe
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return view('validacao.erro', [
+                'erro' => 'Código de pedido não encontrado.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se tem assinatura digital
+        if ($payment->value_signature <= 0) {
+            return view('validacao.erro', [
+                'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                'order_id' => $order_id
+            ]);
+        }
+
+        // Verificar se já foi validado
+        if ($payment->signature_validated_at) {
+            return view('validacao.ja_validado', [
+                'payment' => $payment,
+                'validado_em' => $payment->signature_validated_at
+            ]);
+        }
+
+        return view('validacao.validar', [
+            'payment' => $payment
+        ]);
+    })->name('validacao.validar');
+
+    // API para validar código via subdomínio
+    Route::post('/api/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])
+        ->name('validacao.api.validar-codigo');
+
+    // API para validar documento comparando hashes
+    Route::post('/api/validar-documento', [PagBankController::class, 'validarDocumento'])
+        ->name('validacao.api.validar-documento')
+        ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
+    // Página para verificar status de validação
+    Route::get('/status/{order_id}', function ($order_id) {
+        $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+        if (!$payment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pagamento não encontrado'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'order_id' => $payment->order_id,
+            'customer_name' => $payment->customer_name,
+            'customer_email' => $payment->customer_email,
+            'has_signature' => $payment->value_signature > 0,
+            'is_validated' => $payment->signature_validated_at ? true : false,
+            'validated_at' => $payment->signature_validated_at,
+            'payment_status' => $payment->status
+        ]);
+    })->name('validacao.status');
+});
+
+// ✅ ROTAS PARA AMBIENTE LOCAL/DESENVOLVIMENTO - Simular subdomínio
+// Durante desenvolvimento, você pode acessar via: http://localhost:8000/validar/*
+if (app()->environment('local', 'development')) {
+    Route::prefix('validar')->name('dev.validacao.')->group(function () {
+
+        Route::get('/', function () {
+            return view('validacao.upload-documento');
+        })->name('home');
+
+        Route::get('/sucesso', function () {
+            return view('validacao.sucesso-validacao');
+        })->name('sucesso');
+
+        Route::get('/{order_id}', function ($order_id) {
+            $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+            if (!$payment) {
+                return view('validacao.erro', [
+                    'erro' => 'Código de pedido não encontrado.',
+                    'order_id' => $order_id
+                ]);
+            }
+
+            if ($payment->value_signature <= 0) {
+                return view('validacao.erro', [
+                    'erro' => 'Este pedido não possui assinatura digital habilitada.',
+                    'order_id' => $order_id
+                ]);
+            }
+
+            if ($payment->signature_validated_at) {
+                return view('validacao.ja_validado', [
+                    'payment' => $payment,
+                    'validado_em' => $payment->signature_validated_at
+                ]);
+            }
+
+            return view('validacao.validar', [
+                'payment' => $payment
+            ]);
+        })->name('validar');
+
+        Route::post('/api/validar-codigo', [PagBankController::class, 'verificarCodigoAssinatura'])
+            ->name('api.validar-codigo');
+
+        Route::post('/api/validar-documento', [PagBankController::class, 'validarDocumento'])
+            ->name('api.validar-documento');
+
+        Route::get('/status/{order_id}', function ($order_id) {
+            $payment = \App\Models\Payment::where('order_id', $order_id)->first();
+
+            if (!$payment) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pagamento não encontrado'
+                ], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'order_id' => $payment->order_id,
+                'customer_name' => $payment->customer_name,
+                'customer_email' => $payment->customer_email,
+                'has_signature' => $payment->value_signature > 0,
+                'is_validated' => $payment->signature_validated_at ? true : false,
+                'validated_at' => $payment->signature_validated_at,
+                'payment_status' => $payment->status
+            ]);
+        })->name('status');
+    });
+}
+
+// Rotas de autenticação por telefone
+Route::get('/acesso', [AuthPhoneController::class, 'showLoginForm'])->name('acesso');
+Route::post('/acesso', [AuthPhoneController::class, 'login'])->name('acesso.login');
+Route::post('/logout-acesso', [AuthPhoneController::class, 'logout'])->name('logout.acesso');
+
+// Rota do dashboard administrativo removida - agora está dentro do contexto do projeto
+
+// Rotas para projetos específicos
+Route::prefix('{project}')->group(function () {
+    // Login do projeto (sem middleware)
+    Route::get('/login', [ProjectController::class, 'showLoginForm'])->name('project.login');
+    Route::post('/login', [ProjectController::class, 'login'])->name('project.login');
+
+    // Área restrita do projeto (com middleware)
+    Route::middleware(['auth', 'project.access'])->group(function () {
+        Route::get('/', [ProjectController::class, 'dashboard'])->name('project.dashboard');
+        Route::post('/logout', [ProjectController::class, 'logout'])->name('project.logout');
+        
+        // Rotas administrativas dentro do projeto
+        Route::prefix('admin')->middleware(['auth'])->group(function () {
+            // Dashboard administrativo
+            Route::get('/', [App\Http\Controllers\AdminUserController::class, 'dashboard'])->middleware(['permission:users.view'])->name('project.admin.dashboard');
+            
+            // Rotas de usuários
+            Route::middleware('permission:users.view')->group(function () {
+                Route::get('/users', [App\Http\Controllers\AdminUserController::class, 'index'])->name('project.admin.users.index');
+
+                Route::middleware('permission:users.create')->group(function () {
+                    Route::get('/users/create', [App\Http\Controllers\AdminUserController::class, 'create'])->name('project.admin.users.create');
+                    Route::post('/users', [App\Http\Controllers\AdminUserController::class, 'store'])->name('project.admin.users.store');
+                });
+
+                Route::middleware('permission:users.edit')->group(function () {
+                    Route::get('/users/{usuario}/edit', [App\Http\Controllers\AdminUserController::class, 'edit'])->name('project.admin.users.edit');
+                    Route::put('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'update'])->name('project.admin.users.update');
+                });
+
+                Route::middleware('permission:users.delete')->group(function () {
+                    Route::delete('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'destroy'])->name('project.admin.users.destroy');
+                });
+                
+                // Rotas para permissões individuais
+                Route::get('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'editPermissions'])->name('project.admin.users.permissions');
+                Route::put('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'updatePermissions'])->name('project.admin.users.permissions.update');
+            });
+        });
+    });
+});
+
+// Rotas de perfil do usuário
+Route::middleware(['auth', 'upload.limits'])->group(function () {
+    Route::get('/profile/edit', [App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile/update', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile/remove-photo', [App\Http\Controllers\ProfileController::class, 'removePhoto'])->name('profile.remove-photo');
+});
+
+// Exemplos de rotas protegidas por permissões (para demonstração)
+Route::prefix('admin')->middleware(['auth'])->group(function () {
+
+    // Rotas de usuários
+    Route::middleware('permission:users.view')->group(function () {
+        Route::get('/users', [App\Http\Controllers\AdminUserController::class, 'index'])->name('admin.users.index');
+
+        Route::middleware('permission:users.create')->group(function () {
+            Route::get('/users/create', [App\Http\Controllers\AdminUserController::class, 'create'])->name('admin.users.create');
+            Route::post('/users', [App\Http\Controllers\AdminUserController::class, 'store'])->name('admin.users.store');
+        });
+
+        Route::middleware('permission:users.edit')->group(function () {
+            Route::get('/users/{usuario}/edit', [App\Http\Controllers\AdminUserController::class, 'edit'])->name('admin.users.edit');
+            Route::put('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'update'])->name('admin.users.update');
+        });
+
+        Route::middleware('permission:users.delete')->group(function () {
+            Route::delete('/users/{usuario}', [App\Http\Controllers\AdminUserController::class, 'destroy'])->name('admin.users.destroy');
+        });
+        
+        // Rotas para permissões individuais
+        Route::get('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'editPermissions'])->name('admin.users.permissions');
+        Route::put('/users/{usuario}/permissions', [App\Http\Controllers\AdminUserController::class, 'updatePermissions'])->name('admin.users.permissions.update');
+    });
+
+    // Rotas de relatórios
+    Route::middleware('permission:reports.view')->group(function () {
+        Route::get('/reports', function () {
+            return response()->json(['message' => 'Lista de relatórios - Acesso permitido']);
+        })->name('admin.reports.index');
+
+        Route::middleware('permission:reports.generate')->group(function () {
+            Route::post('/reports/generate', function () {
+                return response()->json(['message' => 'Relatório gerado - Acesso permitido']);
+            })->name('admin.reports.generate');
+        });
+
+        Route::middleware('permission:reports.export')->group(function () {
+            Route::get('/reports/export', function () {
+                return response()->json(['message' => 'Relatório exportado - Acesso permitido']);
+            })->name('admin.reports.export');
+        });
+
+        Route::middleware('permission:reports.print')->group(function () {
+            Route::get('/reports/print', function () {
+                return response()->json(['message' => 'Relatório impresso - Acesso permitido']);
+            })->name('admin.reports.print');
+        });
+    });
+
+    // Rotas de arquivos
+    Route::middleware('permission:files.upload')->group(function () {
+        Route::post('/files/upload', function () {
+            return response()->json(['message' => 'Arquivo enviado - Acesso permitido']);
+        })->name('admin.files.upload');
+    });
+
+    Route::middleware('permission:files.download')->group(function () {
+        Route::get('/files/download/{id}', function ($id) {
+            return response()->json(['message' => "Arquivo {$id} baixado - Acesso permitido"]);
+        })->name('admin.files.download');
+    });
+
+    Route::middleware('permission:files.delete')->group(function () {
+        Route::delete('/files/{id}', function ($id) {
+            return response()->json(['message' => "Arquivo {$id} deletado - Acesso permitido"]);
+        })->name('admin.files.destroy');
+    });
+
+    // Rotas de configurações
+    Route::middleware('permission:settings.view')->group(function () {
+        Route::get('/settings', function () {
+            return response()->json(['message' => 'Configurações - Acesso permitido']);
+        })->name('admin.settings.index');
+
+        Route::middleware('permission:settings.edit')->group(function () {
+            Route::put('/settings', function () {
+                return response()->json(['message' => 'Configurações atualizadas - Acesso permitido']);
+            })->name('admin.settings.update');
+        });
+    });
+
+    // Rotas de permissões (apenas super-admin)
+    Route::middleware('permission:permissions.manage')->group(function () {
+        Route::get('/permissions', function () {
+            return response()->json(['message' => 'Gerenciar permissões - Acesso permitido']);
+        })->name('admin.permissions.index');
+    });
+
+    Route::middleware('permission:roles.manage')->group(function () {
+        Route::get('/roles', function () {
+            return response()->json(['message' => 'Gerenciar papéis - Acesso permitido']);
+        })->name('admin.roles.index');
+    });
+});
+
+// CRUD de usuários e gerenciamento de permissões (apenas admin)
+Route::prefix('admin')->middleware(['auth', 'permission:users.view'])->group(function () {
+    Route::resource('usuarios', App\Http\Controllers\AdminUserController::class);
+    Route::middleware('force.json')->group(function () {
+        Route::get('usuarios/{usuario}/permissoes', [App\Http\Controllers\AdminUserController::class, 'editPermissions'])->name('usuarios.permissoes');
+        Route::post('usuarios/{usuario}/permissoes', [App\Http\Controllers\AdminUserController::class, 'updatePermissions'])->name('usuarios.permissoes.update');
+    });
+    Route::post('usuarios/store', [App\Http\Controllers\AdminUserController::class, 'store'])->name('usuarios.store');
+});

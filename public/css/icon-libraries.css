@@ -1,0 +1,32 @@
+/* CSS para bibliotecas de ícones */
+
+/* Estilos básicos para ícones SVG musicais */
+.music-svg-icon {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Fallback para ícones não encontrados */
+.music-svg-icon:not([href]) {
+    border-radius: 4px;
+    position: relative;
+}
+
+.music-svg-icon:not([href]):after {
+    content: "?";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #999;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    font-size: 12px;
+}

@@ -1,0 +1,8 @@
+@@ -2172,6 +2172,7 @@
+ });
+ 
+ Route::get('/debug/contrato-mpdf', [\App\Http\Controllers\ContratoController::class, 'previewMpdf']);
++Route::get('/debug/contrato-local', [\App\Http\Controllers\ContratoController::class, 'previewLocalHtml']);
+ 
+ // Fallback Route for Angular App
+ Route::fallback(function () {

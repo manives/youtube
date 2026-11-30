@@ -1,0 +1,1017 @@
+/* =====================================================
+   SISTEMA DE LIBERAÇÃO - CSS ORGANIZADO
+   Versão: 3.0 - LIMPO E SEM DUPLICAÇÕES
+   ===================================================== */
+
+/* ===================
+   VARIÁVEIS CSS
+   =================== */
+:root {
+    --primary: #4f66de;
+    --secondary: #75787D;
+    --success: #5CBA7D;
+    --info: #5DBAE3;
+    --warning: #FFC25E;
+    --danger: #F04A4D;
+    --light: #f8f9fa;
+    --dark: #343a40;
+    --gray: #888;
+    --border-color: #e0e0e0;
+    --info-color: #0dcaf0;
+    --warning-color: #ffc107;
+    --danger-color: #dc3545;
+}
+
+/* ===================
+   LAYOUT GERAL
+   =================== */
+body {
+    background-color: #f0f2f5;
+    color: var(--dark);
+    font-family: 'Poppins', sans-serif;
+    overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 700;
+}
+
+/* ===================
+   HEADER E NAVEGAÇÃO
+   =================== */
+.navbar {
+    background-color: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    padding: 0;
+    height: 60px;
+    transition: all 0.3s ease;
+}
+
+.navbar-brand img {
+    height: 40px;
+    transition: all 0.3s ease;
+}
+
+.navbar .container {
+    display: flex;
+    align-items: center;
+    position: relative;
+    height: 100%;
+}
+
+.navbar-brand.mx-auto {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+}
+
+.nav-link {
+    font-weight: 500;
+    color: var(--dark);
+    margin: 0 10px;
+    transition: color 0.3s ease;
+}
+
+.nav-link:hover {
+    color: var(--primary);
+}
+
+/* ===================
+   PAGE HEADER
+   =================== */
+.page-header {
+    background: linear-gradient(135deg, rgba(63,81,181,0.9) 0%, rgba(48,63,159,0.9) 100%), 
+                url('https://images.unsplash.com/photo-1511379938547-c1f69419868d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1740&q=80') center/cover no-repeat;
+    color: #fff;
+    padding: 120px 0 100px;
+    margin-bottom: 40px;
+    position: relative;
+}
+
+.page-header h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    font-family: 'Montserrat', sans-serif;
+}
+
+.page-header p {
+    font-size: 1.2rem;
+    max-width: 800px;
+    margin: 0 auto;
+    opacity: 0.9;
+}
+
+.page-header-shape {
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 100%;
+    height: 60px;
+    background-color: #f8f9fa;
+    border-radius: 100% 100% 0 0;
+    z-index: 1;
+}
+
+/* ===================
+   CARDS E FORMULÁRIO
+   =================== */
+.form-container {
+    max-width: 800px;
+    margin: 0 auto 40px;
+    position: relative;
+    z-index: 2;
+}
+
+.card {
+    background-color: white;
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    margin-bottom: 30px;
+    overflow: hidden;
+    border: none;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+}
+
+.card-header {
+    background: linear-gradient(135deg, #4352AF 0%, #364395 100%) !important;
+    color: white !important;
+    padding: 20px 25px !important;
+    font-size: 2rem !important;
+    font-weight: 800 !important;
+    border-bottom: none !important;
+    font-family: 'Montserrat', sans-serif !important;
+    letter-spacing: 0.5px !important;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.3) !important;
+}
+
+.form-section {
+    padding: 2.5rem;
+    animation: fadeIn 0.5s ease-out;
+}
+
+/* ===================
+   TÍTULO ESPECIAL
+   =================== */
+.titulo-criacao-contrato {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-transform: uppercase !important;
+}
+
+.titulo-criacao-contrato i {
+    margin-right: 15px !important;
+    font-size: 2rem !important;
+}
+
+.titulo-criacao-contrato span {
+    font-size: 21px;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 300;
+}
+
+/* ===================
+   CAMPOS DE FORMULÁRIO
+   =================== */
+.form-label {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 0.5rem;
+    font-size: 16px;
+}
+
+.form-control {
+    border-radius: 8px;
+    border: 1px solid #ced4da;
+    padding: 12px 18px;
+    width: 100%;
+    font-size: 16px;
+    transition: all 0.2s ease;
+    height: auto;
+    margin-top: 3px;
+    box-shadow: none;
+    font-weight: normal;
+    color: #8390d3;
+}
+
+.form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(63,81,181,0.2);
+    outline: none;
+    color: #152da9 !important;
+    font-weight: 400 !important;
+    font-size: 15px !important;
+}
+
+/* Validação de formulário */
+.form-control.is-invalid {
+    border-color: var(--danger-color);
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23dc3545' stroke='none'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right calc(0.375em + 0.1875rem) center;
+    background-size: calc(0.75em + 0.375rem) calc(0.75em + 0.375rem);
+    padding-right: calc(1.5em + 0.75rem);
+}
+
+.invalid-feedback {
+    display: none !important;
+    width: 100%;
+    margin-top: 0.25rem;
+    font-size: 0.875em;
+    color: var(--danger-color);
+}
+
+.form-control.is-invalid + .invalid-feedback {
+    display: block !important;
+}
+
+/* Textareas especiais */
+.textarea-json-data {
+    color: #ffffff45 !important;
+    background: #253a69 !important;
+    border: 1px solid #495057 !important;
+}
+
+.textarea-json-data::placeholder {
+    color: #ffffff45 !important;
+    opacity: 1 !important;
+}
+
+textarea.form-control {
+    min-height: 120px;
+    resize: vertical;
+}
+
+#letra_musica {
+    color: #8390d3;
+    font-weight: lighter;
+}
+
+/* ===================
+   SISTEMA DE ETAPAS
+   =================== */
+.steps {
+    display: flex;
+    justify-content: center;
+    margin: 0 0 25px 0;
+    padding: 0 20px;
+    width: 100%;
+}
+
+.step {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: #e9ecef;
+    color: var(--gray);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    margin: 0 10px;
+    position: relative;
+    z-index: 1;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    font-size: 16px;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+}
+
+.step.active {
+    background-color: var(--primary);
+    color: #FFFFFF !important;
+    transform: scale(1.1);
+    box-shadow: 0 4px 10px rgba(63,81,181,0.3);
+}
+
+.step.completed {
+    background-color: var(--success);
+    color: white !important;
+}
+
+.steps-progress {
+    height: 6px;
+    background-color: #e9ecef;
+    position: relative;
+    margin: -20px 100px 40px 100px;
+    z-index: 0;
+    border-radius: 10px;
+}
+
+.steps-progress-bar {
+    height: 100%;
+    background-color: var(--primary);
+    width: 0%;
+    transition: width 0.5s ease;
+    border-radius: 10px;
+}
+
+/* ===================
+   SEÇÕES E ÍCONES
+   =================== */
+.section-icon {
+    font-size: 28px;
+    color: var(--primary);
+    margin-right: 15px;
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 25px;
+    color: var(--dark);
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--light);
+    font-family: 'Montserrat', sans-serif;
+}
+
+.input-group {
+    margin-bottom: 25px;
+}
+
+/* ===================
+   BOTÕES DO SISTEMA
+   =================== */
+.btn {
+    padding: 12px 25px;
+    border-radius: 30px;
+    font-weight: 600;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    text-transform: none;
+}
+
+.btn-primary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-primary:hover {
+    background-color: #4352AF;
+    border-color: #4352AF;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(67, 82, 175, 0.3);
+}
+
+.btn-secondary {
+    background-color: var(--secondary);
+    border-color: var(--secondary);
+    color: white;
+}
+
+.btn-secondary:hover {
+    background-color: #4352AF;
+    border-color: #4352AF;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(67, 82, 175, 0.3);
+}
+
+.btn-success {
+    background-color: var(--success);
+    border-color: var(--success);
+}
+
+.btn-success:hover {
+    background-color: #4352AF;
+    border-color: #4352AF;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(67, 82, 175, 0.3);
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Efeitos de hover para ícones */
+.btn i {
+    margin-left: 8px;
+    transition: transform 0.3s ease;
+}
+
+.btn:hover i.fa-arrow-right {
+    transform: translateX(3px);
+    color: white;
+    text-shadow: 0 0 5px rgba(67, 82, 175, 0.5);
+}
+
+.btn:hover i.fa-arrow-left {
+    transform: translateX(-3px);
+    color: white;
+    text-shadow: 0 0 5px rgba(67, 82, 175, 0.5);
+}
+
+/* ===================
+   BOTÕES ESPECÍFICOS
+   =================== */
+#btn-importar-dados {
+    color: white;
+}
+
+#btn-importar-dados:hover {
+    background-color: #4352AF !important;
+    box-shadow: 0 6px 12px rgba(67, 82, 175, 0.4) !important;
+    transform: translateY(-2px) !important;
+}
+
+#btn-importar-meus-dados:hover {
+    background-color: #4352AF !important;
+    box-shadow: 0 6px 12px rgba(67, 82, 175, 0.4) !important;
+    transform: translateY(-2px) !important;
+}
+
+#btn-preencher-teste:hover {
+    background-color: #f8f9ff !important;
+    color: #4352AF !important;
+    box-shadow: 0 6px 12px rgba(67, 82, 175, 0.25) !important;
+    transform: translateY(-2px) !important;
+}
+
+#btn-continue-step1:hover {
+    background-color: #4352AF !important;
+    box-shadow: 0 6px 16px rgba(67, 82, 175, 0.4) !important;
+    transform: translateY(-2px) !important;
+}
+
+#btn-copy-qrcode {
+    height: 49px;
+    margin-top: 3px;
+}
+
+/* Botão com animação de pulso */
+@keyframes pulse-animation {
+    0% {
+        box-shadow: 0 0 0 0 rgba(84, 109, 234, 0.7);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(84, 109, 234, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(84, 109, 234, 0);
+    }
+}
+
+#btn-continue-step1 {
+    animation: pulse-animation 2s infinite;
+}
+
+/* ===================
+   COMPONENTES DE PERCENTUAL
+   =================== */
+.percentage-badge {
+    background-color: var(--primary);
+    color: white;
+    padding: 6px 10px;
+    border-radius: 30px;
+    margin-left: auto;
+    font-weight: 600;
+    box-shadow: 0 3px 6px rgba(63,81,181,0.2);
+}
+
+.composer-item {
+    display: flex;
+    align-items: center;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    margin-bottom: 15px;
+    transition: all 0.2s ease;
+    background-color: white;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.03);
+}
+
+.composer-item:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+}
+
+.composer-item strong {
+    margin-bottom: 10px;
+    display: block;
+}
+
+.remove-btn {
+    color: var(--danger-color);
+    background: none;
+    border: none;
+    cursor: pointer;
+    margin-left: 10px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    transition: all 0.2s ease;
+}
+
+.remove-btn:hover {
+    background-color: rgba(220, 53, 69, 0.1);
+}
+
+/* ===================
+   ALERTAS E AVISOS
+   =================== */
+.info-alert {
+    background-color: rgba(13, 202, 240, 0.1);
+    border-left: 4px solid var(--info-color);
+    border-radius: 15px;
+    padding: 20px;
+    margin: 25px 0;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+}
+
+.info-alert i {
+    color: var(--info-color);
+    font-size: 22px;
+    margin-right: 15px;
+}
+
+.warning-alert {
+    background-color: rgba(255, 193, 7, 0.1);
+    border-left: 4px solid var(--warning-color);
+    border-radius: 15px;
+    padding: 20px;
+    margin: 25px 0;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+}
+
+.warning-alert i {
+    color: var(--warning-color);
+    font-size: 22px;
+    margin-right: 15px;
+}
+
+/* ===================
+   PAGAMENTO E RESUMO
+   =================== */
+.payment-summary {
+    background-color: #FFFEF2;
+    border: none;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.09);
+    padding: 25px;
+    border-radius: 8px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    margin-bottom: 25px;
+}
+
+.payment-summary-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.payment-buttons {
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+    margin-top: 30px;
+    width: 100%;
+    justify-content: space-between;
+}
+
+/* ===================
+   CUPOM DE DESCONTO
+   =================== */
+button#btn-aplicar-cupom {
+    margin-bottom: 4px;
+    padding: 8px 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+input#codigo_cupom {
+    font-size: 28px !important;
+    font-weight: bolder;
+}
+
+#cupom-feedback {
+    display: none;
+    padding: 12px 20px;
+    border-radius: 5px;
+    background-color: #d4edda;
+    color: #155724;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+/* ===================
+   MODAIS
+   =================== */
+.modal-backdrop {
+    z-index: 1050 !important;
+}
+
+body.modal-open-fixed {
+    overflow: hidden;
+    padding-right: 0 !important;
+}
+
+.modal-backdrop + .modal-backdrop {
+    opacity: 0 !important;
+    visibility: hidden !important;
+}
+
+/* ===================
+   QR CODE E PIX
+   =================== */
+.qr-code-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 20px 0;
+    padding: 20px;
+    border: 1px dashed var(--border-color);
+    border-radius: 15px;
+    background-color: white;
+}
+
+.qr-code-image {
+    max-width: 200px;
+    height: auto;
+    margin-bottom: 15px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border-radius: 10px;
+}
+
+/* ===================
+   CARTÃO DE CRÉDITO
+   =================== */
+.container-icon-cc {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 67px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: white;
+}
+
+/* ===================
+   CONTRATO E VISUALIZAÇÃO
+   =================== */
+#contratoPreview {
+    width: 100%;
+    height: 100%;
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+#contratoPreview embed {
+    width: 100%;
+    height: 100vh;
+    border: none;
+    display: block;
+}
+
+#contratoModal .modal-body {
+    padding: 0;
+    height: 85vh;
+    overflow: hidden;
+}
+
+#contratoModal .modal-content {
+    height: 90vh;
+}
+
+#contratoModal .modal-dialog {
+    max-width: 95%;
+    height: 95vh;
+    margin: 10px auto;
+}
+
+/* Ícone do contrato com animação */
+.contrato-icon {
+    width: 260px !important;
+    height: 260px !important;
+    backface-visibility: visible !important;
+    transform-origin: center;
+    animation: pulse 2s infinite ease-in-out;
+}
+
+/* ===================
+   SEÇÃO DE PROTEÇÃO PAGAMENTO
+   =================== */
+.pay-protected {
+    text-align: center;
+    padding: 20px;
+    line-height: 4px;
+    margin-top: 60px;
+    padding-bottom: 41px;
+}
+
+.pay-protected div {
+    color: #2e8b2b;
+    font-size: 20px;
+}
+
+.pay-protected div p {
+    color: #75a175;
+    margin-top: 16px;
+    font-size: 12px;
+    width: 100%;
+    margin: 0 auto;
+    line-height: 20px;
+    margin-bottom: -11px;
+}
+
+.pay-protected .info1 {
+    width: 100%;
+}
+
+img.pay-gif {
+    border-radius: 125px;
+    margin-top: 20px;
+    border: 1px #aed7ac solid;
+    width: 400px;
+}
+
+.brand-pagbac {
+    border-radius: 15px;
+    width: 114px;
+    background: white;
+    padding-right: 11px;
+}
+
+/* ===================
+   OVERLAY DE CARREGAMENTO
+   =================== */
+#pageOverlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.7);
+    z-index: 9999;
+}
+
+.page-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.page-overlay-content {
+    text-align: center;
+    color: white;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.page-overlay .spinner-border {
+    width: 3rem;
+    height: 3rem;
+}
+
+.page-overlay-text {
+    margin-top: 10px;
+    font-size: 18px;
+}
+
+/* ===================
+   ANIMAÇÕES
+   =================== */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes flip {
+    0% {
+        transform: perspective(400px) rotateY(0);
+    }
+    100% {
+        transform: perspective(400px) rotateY(360deg);
+    }
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.1);
+        opacity: 0.9;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes contract-pulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* ===================
+   RESPONSIVIDADE
+   =================== */
+@media (max-width: 991.98px) {
+    .navbar {
+        padding: 0;
+        height: 60px;
+    }
+
+    .navbar-brand img {
+        height: 35px;
+    }
+}
+
+@media (max-width: 768px) {
+    .page-header {
+        display: none;
+    }
+
+    .page-header-shape {
+        display: none;
+    }
+
+    .navbar {
+        margin-bottom: 0;
+    }
+
+    .form-container {
+        margin-top: 65px;
+    }
+
+    .card {
+        border-radius: 0;
+        margin-bottom: 0;
+        box-shadow: none;
+    }
+
+    .card-header {
+        border-radius: 0 !important;
+    }
+
+    .page-header h1 {
+        font-size: 2rem;
+    }
+
+    .steps {
+        padding: 0;
+        justify-content: space-between;
+        width: 100%;
+        margin: 0 0 20px 0;
+    }
+
+    .step {
+        width: 32px;
+        height: 32px;
+        margin: 0 3px;
+        min-width: 32px;
+        min-height: 32px;
+        font-size: 14px;
+    }
+
+    .steps-progress {
+        margin: -16px 20px 30px 20px;
+    }
+
+    .payment-buttons {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        gap: 10px !important;
+    }
+
+    .payment-buttons button {
+        width: 100% !important;
+        max-width: none !important;
+        flex: none !important;
+    }
+
+    button#btn-aplicar-cupom {
+        padding: 6px 10px;
+        font-size: 13px;
+        line-height: 1.1;
+    }
+
+    #btn-importar-dados, #btn-importar-meus-dados {
+        width: 100% !important;
+        margin-bottom: 10px !important;
+    }
+
+    #contratoModal .modal-dialog {
+        max-width: 100%;
+        height: 100vh;
+        margin: 0;
+    }
+
+    #contratoModal .modal-content {
+        height: 100vh;
+        border-radius: 0;
+    }
+
+    #contratoPreview embed {
+        height: 75vh;
+    }
+}
+
+/* ===================
+   TABLETS (iPAD)
+   =================== */
+@media (min-width: 768px) and (max-width: 1024px) {
+    .steps {
+        width: 100%;
+        padding: 0;
+        justify-content: space-between;
+    }
+
+    .step {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        min-height: 42px;
+        margin: 0 5px;
+    }
+
+    .steps-progress {
+        margin: -20px 20px 30px 20px;
+    }
+}
+
+/* ===================
+   UTILITÁRIOS
+   =================== */
+.hidden {
+    display: none !important;
+}
+
+.show {
+    display: block !important;
+}
+
+.center-content {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.btn-centered {
+    display: block;
+    margin: 0 auto;
+}
+
+.smooth-transition {
+    transition: all 0.3s ease;
+}
+
+/* ===================
+   IMPRESSÃO
+   =================== */
+@media print {
+    .btn, .modal, .page-overlay {
+        display: none !important;
+    }
+    
+    .payment-summary {
+        break-inside: avoid;
+    }
+} 

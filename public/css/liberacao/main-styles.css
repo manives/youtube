@@ -1,0 +1,107 @@
+.swal-wide-popup {
+    max-width: 600px !important;
+    border-radius: 16px !important;
+}
+
+.swal-exportar-popup {
+    max-width: 850px !important;
+    border-radius: 16px !important;
+}
+
+/* Estilo para a barra de filtros flutuante no Escritório Virtual */
+.filters-badge-container {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 20px;
+}
+
+.badge-filter {
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 50px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+}
+
+.badge-filter.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+/* Animação para o card de alerta */
+@keyframes pulse-animation {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.05); opacity: 0.8; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Animações Modernas para o Modal de Perfil */
+@keyframes lfShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+}
+
+/* Responsividade para o Modal de Perfil */
+@media (max-width: 850px) {
+    #lfProfileModal .modal-dialog { width: 95%; margin: 10px; }
+    #lfProfileModal .modal-content { height: 90vh; }
+    .profile-sidebar { width: 100%; border-right: none; border-bottom: 1px solid #e2e8f0; }
+    .profile-field-row { grid-template-columns: 1fr; }
+}
+
+/* Estilos Globais para o Modal de Perfil (RESTAURADO PARA ABAS) */
+#lfProfileModal .modal-content { border-radius: 30px; overflow: hidden; border: none; box-shadow: 0 25px 70px rgba(0,0,0,0.15); }
+.profile-content-body { padding: 40px; flex: 1; }
+.profile-tab-pane { display: none; }
+.profile-tab-pane.active { display: block; animation: lfFadeUp 0.4s ease-out; }
+.profile-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 25px; }
+.lf-profile-field { display: flex; flex-direction: column; gap: 10px; }
+.lf-profile-field.profile-field-full { grid-column: span 2; }
+.lf-profile-field label { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px; margin-left: 5px; }
+.lf-profile-field input, .lf-profile-field select { padding: 16px 20px; border-radius: 16px; border: 2px solid #f1f5f9; background: #f8fafc; font-family: 'Outfit'; font-size: 15px; font-weight: 600; color: #334155; transition: 0.3s; }
+.lf-profile-field input:focus, .lf-profile-field select:focus { border-color: #2563eb; background: #fff; box-shadow: 0 0 0 5px rgba(37,99,235,0.08); }
+.lf-profile-field input::placeholder { color: #94a3b8; }
+
+/* Security Modal (Split Layout) */
+.alert-card-clean { display: flex; flex-direction: row; max-width: 950px; width: 95%; background: #ffffff; border-radius: 40px; overflow: hidden; box-shadow: 0 35px 90px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); position: relative; }
+.alert-side-left { flex: 1.2; background: #f8fafc; position: relative; overflow: hidden; min-height: 520px; }
+.alert-side-left img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.alert-side-right { flex: 1; padding: 60px 45px; display: flex; flex-direction: column; justify-content: center; background: #fff; text-align: left; }
+.alert-title-main { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 34px; color: #1e1b4b; margin-bottom: 22px; line-height: 1.1; }
+.alert-text-main { color: #475569; font-size: 17px; line-height: 1.6; margin-bottom: 40px; }
+.badge-security { display: inline-flex; align-items: center; background: #ecfdf5; color: #059669; padding: 10px 20px; border-radius: 50px; font-size: 12px; font-weight: 800; margin-bottom: 25px; width: fit-content; letter-spacing: 0.8px; }
+
+@keyframes lfFadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 850px) {
+    .alert-card-clean { flex-direction: column; max-height: 92vh; overflow-y: auto; border-radius: 30px; }
+    .alert-side-left { min-height: 400px; flex: none; }
+    .alert-side-left img { object-position: 50% 20% !important; }
+    .alert-side-right { padding: 40px 25px; }
+    .profile-field-row { grid-template-columns: 1fr; gap: 20px; }
+    .profile-tabs-wrapper { flex-wrap: wrap; padding: 15px; gap: 10px; }
+    .profile-tab-pill { padding: 10px 20px; font-size: 13px; flex: 1; min-width: 120px; justify-content: center; }
+    .profile-content-body { padding: 30px 20px; }
+    .alert-title-main { font-size: 26px; }
+}
+
+.lf-field-error { 
+    border: 2px solid rgba(239, 68, 68, 0.4) !important; 
+    background-color: #fffafb !important;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.05) !important; 
+    animation: lfShake 0.4s; 
+}
+
+/* Animação para o ícone de check no primeiro modal */
+.swal-wide-popup .fas.fa-check {
+    animation: pulse-animation 2s infinite;
+}

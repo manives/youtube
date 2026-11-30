@@ -1,0 +1,16 @@
+<svg width="2079" height="424" viewBox="0 0 2079 424" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_f_3836_1933)">
+<path d="M10.2812 155.763C509.237 614.568 745.511 362.205 1115.51 177.205C1485.51 -7.79533 1753.86 -75.4596 2070.53 156.423" stroke="white" stroke-opacity="0.35" stroke-width="1.5"/>
+<path d="M14.4688 157.696C483.59 544.313 745.511 373.205 1115.51 191.205C1485.51 9.20468 1647.77 -14.0351 2067.77 155.965" stroke="white" stroke-opacity="0.4" stroke-width="1.5"/>
+<path d="M14.4687 155.441C489.715 494.643 745.511 385.205 1115.51 205.205C1485.51 25.2045 1648.46 -77.1782 2065.48 154.246" stroke="white" stroke-opacity="0.55" stroke-width="1.8"/>
+<path d="M10.9256 154.474C443.286 423.353 745.51 396.205 1115.51 219.205C1485.51 42.2046 1547.06 8.74679 2063.19 152.528" stroke="white" stroke-opacity="0.4" stroke-width="1.5"/>
+<path d="M8.34839 154.152C371.185 344.45 745.374 407.205 1115.37 233.205C1485.37 59.2048 1527.45 62.0203 2062.47 153.674" stroke="white" stroke-opacity="0.35" stroke-width="1.5"/>
+</g>
+<defs>
+<filter id="filter0_f_3836_1933" x="0" y="0" width="2078.98" height="423.94" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="4" result="effect1_foregroundBlur_3836_1933"/>
+</filter>
+</defs>
+</svg>

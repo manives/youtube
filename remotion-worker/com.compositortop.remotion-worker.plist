@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.compositortop.remotion-worker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/opt/node@22/bin/node</string>
+        <string>/Users/manoelcarvalho/sesab/compositortop/remotion-worker/worker.mjs</string>
+        <string>--daemon</string>
+        <string>--server</string>
+        <string>http://compositortop.local:8000</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/manoelcarvalho/sesab/compositortop/remotion-worker</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>ProcessType</key>
+    <string>Background</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/opt/node@22/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/topmidia-worker.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/topmidia-worker.log</string>
+</dict>
+</plist>

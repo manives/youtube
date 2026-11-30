@@ -1,0 +1,57 @@
+/* CSS para sobrescrever box-shadow dos cards administrativos */
+
+.card-shadow-custom {
+    box-shadow: 2px 0rem 2rem rgba(0, 0, 0, .075) !important;
+    border: 1px solid #ededed;
+}
+
+/* Aplicar também aos cards com shadow-sm */
+.card.shadow-sm.card-shadow-custom {
+    box-shadow: 2px 0rem 2rem rgba(0, 0, 0, .075) !important;
+    border: 1px solid #ededed;
+}
+
+/* Aplicar também aos cards com border-0 */
+.card.border-0.card-shadow-custom {
+    box-shadow: 2px 0rem 2rem rgba(0, 0, 0, .075) !important;
+    border: 1px solid #ededed;
+}
+
+/* CSS para alinhamento vertical das tabelas administrativas */
+.table-admin-vertical {
+    vertical-align: middle !important;
+}
+
+.table-admin-vertical td,
+.table-admin-vertical th {
+    vertical-align: middle !important;
+}
+
+.table-admin-vertical .d-flex {
+    align-items: center;
+}
+
+/* CSS para tabs administrativas */
+.nav-tabs {
+    padding: 0 !important;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.nav-tabs .nav-link {
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    padding: 0.75rem 1rem;
+    margin-bottom: -1px;
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: transparent !important;
+    border-bottom-color: #dee2e6 !important;
+}
+
+.nav-tabs .nav-link.active {
+    border-color: transparent !important;
+    border-bottom-color: #ffffff !important;
+    background-color: transparent !important;
+    color: #0a6ffd;
+}
