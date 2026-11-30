@@ -194,6 +194,7 @@ return [
          * Package Service Providers...
          */
         App\Providers\AppServiceProvider::class,
+        App\Providers\YoutubeStudioServiceProvider::class,
     ],
 
     /*
