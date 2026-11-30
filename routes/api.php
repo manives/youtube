@@ -193,5 +193,40 @@ Route::post('/webhooks/zernio', [\App\Http\Controllers\Webhook\ZernioWebhookCont
     ->name('api.webhooks.zernio');
 Route::post('/zernio/webhook', [\App\Http\Controllers\Webhook\ZernioWebhookController::class, 'handle']);
 
+// 🎬 YOUTUBE STUDIO AUTOMATION (Sanctum)
+Route::middleware('auth:sanctum')->prefix('youtube-studio')->group(function () {
+    // Projetos
+    Route::apiResource('projects', \App\Http\Controllers\YoutubeStudio\ProjectController::class)
+        ->only(['index', 'store', 'show', 'update', 'destroy']);
+
+    // Ações do pipeline
+    Route::post('/projects/{project}/generate-script', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'generateScript'])
+        ->name('youtube-studio.projects.generate-script');
+    Route::post('/projects/{project}/generate-scene-assets', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'generateSceneAssets'])
+        ->name('youtube-studio.projects.generate-scene-assets');
+    Route::post('/projects/{project}/generate-extras', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'generateExtras'])
+        ->name('youtube-studio.projects.generate-extras');
+    Route::post('/projects/{project}/build-subtitles', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'buildSubtitles'])
+        ->name('youtube-studio.projects.build-subtitles');
+    Route::post('/projects/{project}/render', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'render'])
+        ->name('youtube-studio.projects.render');
+    Route::post('/projects/{project}/regenerate-scene/{sceneId}', [\App\Http\Controllers\YoutubeStudio\ProjectController::class, 'regenerateScene'])
+        ->name('youtube-studio.projects.regenerate-scene');
+
+    // Canais YouTube
+    Route::get('/channels', [\App\Http\Controllers\YoutubeStudio\ChannelController::class, 'index'])
+        ->name('youtube-studio.channels.index');
+    Route::post('/channels/connect', [\App\Http\Controllers\YoutubeStudio\ChannelController::class, 'connect'])
+        ->name('youtube-studio.channels.connect');
+    Route::get('/channels/callback', [\App\Http\Controllers\YoutubeStudio\ChannelController::class, 'callback'])
+        ->name('youtube-studio.channels.callback');
+
+    // Publicação
+    Route::post('/projects/{project}/publish', [\App\Http\Controllers\YoutubeStudio\PublishController::class, 'publish'])
+        ->name('youtube-studio.projects.publish');
+    Route::get('/publish-jobs', [\App\Http\Controllers\YoutubeStudio\PublishController::class, 'index'])
+        ->name('youtube-studio.publish-jobs.index');
+});
+
 
 
