@@ -312,6 +312,13 @@ class MenuSeeder extends Seeder
                         'icon' => 'fas fa-mobile-alt',
                         'roles' => $adminSlugs,
                     ],
+                    [
+                        'label' => 'Youtube Studio',
+                        'url' => 'http://127.0.0.1:8002',
+                        'page_subtitle' => 'GERAÇÃO, MONTAGEM E PUBLICAÇÃO DE VÍDEOS PARA O YOUTUBE',
+                        'icon' => 'fab fa-youtube',
+                        'roles' => $allExceptPromoterAndEditoraSlugs,
+                    ],
                 ]
             ],
 

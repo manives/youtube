@@ -371,6 +371,11 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a href="http://127.0.0.1:8002" target="_blank" class="nav-link">
+                    <i class="fab fa-youtube"></i> <span>Youtube Studio</span>
+                </a>
+            </li>
+            <li class="nav-item">
                 <a href="{{ route('logout') }}" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="nav-link text-danger">
                     <i class="fas fa-sign-out-alt"></i> <span>Sair</span>
                 </a>
