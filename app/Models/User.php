@@ -1012,6 +1012,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Canais do YouTube conectados pelo usuário (YouTube Studio Automation).
+     */
+    public function youtubeChannels()
+    {
+        return $this->hasMany(\App\Models\YoutubeStudio\YoutubeChannel::class);
+    }
+
+    /**
+     * Projetos de vídeo do YouTube Studio Automation.
+     */
+    public function videoProjects()
+    {
+        return $this->hasMany(\App\Models\YoutubeStudio\VideoProject::class);
+    }
+
+    /**
      * Agendas criadas/gerenciadas pelo usuário como Gerente da Roda.
      */
     public function topAgendasGerenciadas(): \Illuminate\Database\Eloquent\Relations\HasMany
